@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, Filter, Inbox, Pause, Repeat2, X, Moon, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
@@ -15,6 +15,9 @@ import { datedEventsByDate, dayHabits, frequencyLabel, habitDayRate, habitDays, 
 import { eventEmoji } from '../lib/events';
 import { holidayList, holidaysOf } from '../lib/holidays';
 import { CheckButton } from '../components/HabitCheck';
+import SwipeRow from '../components/SwipeRow';
+import { postponeWithUndo, toggleDoneWithUndo } from '../components/Toast';
+import { prayerIntervals } from '../lib/prayer';
 
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
 const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
@@ -659,10 +662,24 @@ function DayView({ date }) {
     const from = date === todayISO() ? Math.ceil(nowMin() / 5) * 5 : 0;
     confirmFill(fillAnchor(state, b.kind, b.id, date, { keep, from }), b.title, `le ${fmtDate(date)}`, actions, announce);
   };
+  // Prières du jour (créneaux affichés dans la chronologie).
+  const prayers = prayerIntervals(date, state.settings).map(([a, b, p]) => ({ a, b, title: p.title.replace('Prière — ', 'Prière · ') }));
   const rows = [
     ...timed.filter((t) => !inBlock(t)).map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
     ...blocks.map((b) => ({ k: 'b', at: b.at, b })),
+    ...prayers.map((p) => ({ k: 'p', at: p.a, p })),
   ].sort((a, b) => a.at - b.at || (a.k === 'b') - (b.k === 'b'));
+  // Ligne de l'heure actuelle (aujourd'hui seulement), mise à jour toutes les 30 s.
+  const isToday = date === todayISO();
+  const [now, setNow] = useState(nowMin);
+  useEffect(() => {
+    if (!isToday) return undefined;
+    setNow(nowMin());
+    const i = setInterval(() => setNow(nowMin()), 30000);
+    return () => clearInterval(i);
+  }, [isToday]);
+  const nowAt = isToday ? rows.findIndex((r) => r.at > now) : -2;
+  const swipe = (t) => ({ done: t.status === 'done', onRight: () => toggleDoneWithUndo(actions, t), onLeft: t.status !== 'done' ? () => postponeWithUndo(actions, t) : null });
 
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
@@ -675,8 +692,22 @@ function DayView({ date }) {
 
       {rows.length > 0 && (
         <ol className="relative space-y-2 border-l border-zinc-200 pl-3 sm:pl-4 dark:border-zinc-800">
-          {rows.map(({ k, t, b }) => k === 'b' ? (
+          {rows.map(({ k, t, b, p }, i) => [
+            i === nowAt && <NowLine key="now" now={now} />,
+            k === 'b' ? (
             <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.fillable ? () => fill(b) : null} />
+          ) : k === 'p' ? (
+            <li key={`p-${p.a}`} className="day-prayer relative flex gap-3">
+              <span className="absolute -left-[21px] top-2.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-zinc-50 dark:ring-zinc-950" />
+              <div className="w-12 shrink-0 pt-1.5 text-right text-xs tabular-nums">
+                <div className="font-semibold">{minToTime(p.a)}</div>
+              </div>
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-dashed border-teal-200 bg-teal-50/60 px-3 py-1.5 text-sm text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
+                <Moon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{p.title}</span>
+                <span className="ml-auto shrink-0 text-xs text-teal-600/80 dark:text-teal-300/70">{p.b - p.a} min</span>
+              </div>
+            </li>
           ) : (
             <li key={t.id} className="relative flex gap-3">
               <span className={cx('absolute -left-[21px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-zinc-50 dark:ring-zinc-950', TASK_STATUS[t.status].dot)} />
@@ -685,7 +716,9 @@ function DayView({ date }) {
                 <div className="text-zinc-400">{minToTime(timeToMin(t.startTime) + t.estimatedMinutes)}</div>
               </div>
               <div className="min-w-0 flex-1">
-                <TaskRow task={t} showGoal draggable hideDate slot="hide" />
+                <SwipeRow {...swipe(t)}>
+                  <TaskRow task={t} showGoal draggable hideDate slot="hide" />
+                </SwipeRow>
                 {anchorTag(t) && <p className="mt-1 text-[11px] text-zinc-500">⏱ {anchorTag(t)}</p>}
                 {inProtected(prot, t) && (
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
@@ -694,7 +727,9 @@ function DayView({ date }) {
                 )}
               </div>
             </li>
-          ))}
+          ),
+          ])}
+          {nowAt === -1 && <NowLine now={now} />}
         </ol>
       )}
 
@@ -703,7 +738,9 @@ function DayView({ date }) {
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Sans horaire</h3>
           <div className="space-y-2">
             {untimed.map((t) => (
-              <TaskRow key={t.id} task={t} showGoal draggable hideDate />
+              <SwipeRow key={t.id} {...swipe(t)}>
+                <TaskRow task={t} showGoal draggable hideDate />
+              </SwipeRow>
             ))}
           </div>
         </div>
@@ -724,6 +761,17 @@ function DayView({ date }) {
         />
       )}
     </DropZone>
+  );
+}
+
+/** Ligne rouge de l'heure actuelle dans la vue Jour. */
+function NowLine({ now }) {
+  return (
+    <li className="day-now relative -ml-3 flex items-center gap-2 py-0.5 sm:-ml-4" aria-label={`Il est ${minToTime(now)}`}>
+      <span className="absolute -left-[5px] h-2.5 w-2.5 rounded-full bg-rose-500" />
+      <span className="w-12 shrink-0 pl-3 text-right text-[11px] font-semibold tabular-nums text-rose-500 sm:pl-4">{minToTime(now)}</span>
+      <span className="h-px flex-1 bg-rose-400" />
+    </li>
   );
 }
 
