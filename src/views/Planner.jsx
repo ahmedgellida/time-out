@@ -679,6 +679,19 @@ function DayView({ date }) {
     return () => clearInterval(i);
   }, [isToday]);
   const nowAt = isToday ? rows.findIndex((r) => r.at > now) : -2;
+  // À l'ouverture sur aujourd'hui : défile jusqu'à la ligne de l'heure (#62),
+  // sauf si l'utilisateur a déjà fait défiler la page ou si une fiche est ouverte.
+  useEffect(() => {
+    if (!isToday) return undefined;
+    const tm = setTimeout(() => {
+      const el = document.querySelector('.day-now');
+      if (!el || window.scrollY > 40 || document.querySelector('[role=dialog]')) return;
+      const r = el.getBoundingClientRect();
+      if (r.top > window.innerHeight * 0.2 && r.bottom < window.innerHeight * 0.8) return; // déjà bien visible
+      window.scrollTo({ top: Math.max(0, r.top + window.scrollY - window.innerHeight * 0.35), behavior: 'smooth' });
+    }, 450);
+    return () => clearTimeout(tm);
+  }, [isToday, date]);
   const swipe = (t) => ({ done: t.status === 'done', onRight: () => toggleDoneWithUndo(actions, t), onLeft: t.status !== 'done' ? () => postponeWithUndo(actions, t) : null });
 
   return (
