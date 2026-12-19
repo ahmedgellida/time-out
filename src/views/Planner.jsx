@@ -19,6 +19,14 @@ import SwipeRow from '../components/SwipeRow';
 import { postponeWithUndo, toggleDoneWithUndo } from '../components/Toast';
 import { prayerIntervals } from '../lib/prayer';
 
+const VIEW_CHOICES = [
+  { v: 'today', l: 'Aujourd’hui' },
+  { v: 'tomorrow', l: 'Demain' },
+  { v: 'week', l: 'Semaine' },
+  { v: 'month', l: 'Mois' },
+  { v: 'year', l: 'Année' },
+];
+
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
 const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
 const useFilter = () => useContext(FilterCtx);
@@ -1395,6 +1403,14 @@ export default function Planner({ embedded = false }) {
     setAnchor(d);
     setMode('day');
   };
+  // Choix de vue (#63) : Aujourd'hui, Demain, puis la semaine / le mois / l'année du jour affiché.
+  const T0 = todayISO();
+  const choice = mode === 'day' ? (anchor === T0 ? 'today' : anchor === addDays(T0, 1) ? 'tomorrow' : 'day') : mode;
+  const pickChoice = (v) => {
+    if (v === 'today' || v === 'tomorrow') return pickDay(v === 'today' ? T0 : addDays(T0, 1));
+    // Semaine, mois, année : ceux qui contiennent le jour affiché (aujourd'hui en revenant d'une autre période).
+    setMode(v);
+  };
 
   // Dépôt d'une tâche glissée au doigt sur un jour.
   const stateRef = useRef(state);
@@ -1422,20 +1438,16 @@ export default function Planner({ embedded = false }) {
           <Button size="sm" onClick={() => openModal('calendar')} title="Exporter vers Google Agenda">
             <CalendarSync className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Google Agenda</span>
           </Button>
-          <div className="order-first grid w-full grid-cols-4 rounded-md border sm:order-none sm:inline-flex sm:w-auto border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-            {[
-              ['day', 'Jour'],
-              ['week', 'Semaine'],
-              ['month', 'Mois'],
-              ['year', 'Année'],
-            ].map(([v, l]) => (
+          <div className="order-first flex w-full rounded-md border sm:order-none sm:inline-flex sm:w-auto border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+            {VIEW_CHOICES.map(({ v, l }) => (
               <button
                 key={v}
                 type="button"
-                onClick={() => setMode(v)}
+                aria-pressed={choice === v}
+                onClick={() => pickChoice(v)}
                 className={cx(
-                  'rounded px-2.5 py-1 text-sm font-medium transition sm:px-3',
-                  mode === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  'flex-auto whitespace-nowrap rounded px-1.5 py-1 text-[13px] font-medium transition sm:flex-none sm:px-3 sm:text-sm',
+                  choice === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 )}
               >
                 {l}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun, SunMedium } from 'lucide-react';
+import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
@@ -7,7 +7,7 @@ import { useSyncStatus } from './SyncSection';
 import { AccountChip } from './Account';
 
 export const NAV = [
-  { view: 'today', label: "Aujourd'hui", icon: SunMedium },
+  { view: 'today', label: 'Plan', icon: CalendarDays },
   // Planning : fusionné dans Aujourd'hui (#60).
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
   { view: 'capacity', label: 'Solde-time', icon: Hourglass },
@@ -83,7 +83,7 @@ export default function TopNav() {
   return (
     <header className="safe-top sticky top-0 z-30 hidden border-b border-zinc-200 bg-white/90 backdrop-blur lg:block dark:border-zinc-800 dark:bg-zinc-900/90">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-8">
-        <button type="button" onClick={() => navigate('today')} className="flex shrink-0 items-center gap-2.5" title="Time-Out — Aujourd'hui">
+        <button type="button" onClick={() => navigate('today')} className="flex shrink-0 items-center gap-2.5" title="Time-Out — Plan">
           <LogoMark size="h-8 w-8" glyph="h-[18px] w-[18px]" />
           <span className="font-display text-[15px] font-bold tracking-tight">Time-Out</span>
         </button>

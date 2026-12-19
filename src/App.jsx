@@ -85,7 +85,7 @@ captureAuthReturn();
 
 const VIEWS = ['today', 'dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
 const TITLES = {
-  today: "Aujourd'hui",
+  today: 'Plan',
   dashboard: "Vue d'ensemble",
   goals: 'Objectifs',
   goal: 'Objectif',
@@ -100,7 +100,7 @@ const TITLES = {
 // Navigation par hash : #/today (accueil), #/dashboard, #/goals, #/goal/<id>, #/today, #/capacity, #/plan
 const parseHash = () => {
   const [, view = 'today', goalId = null] = window.location.hash.split('/');
-  // Planning fusionné dans Aujourd'hui (#60) : les anciens liens #/today y mènent.
+  // Planning fusionné dans la page Plan (#60, #63) : les anciens liens #/planner y mènent.
   return { view: VIEWS.includes(view) && view !== 'planner' ? view : 'today', goalId };
 };
 

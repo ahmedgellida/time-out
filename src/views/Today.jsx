@@ -24,7 +24,7 @@ function greeting(min) {
   return { text: 'Bonsoir', icon: Moon };
 }
 
-/** Écran d'accueil « Aujourd'hui » : ce qu'il y a à faire maintenant, puis la journée heure par heure. */
+/** Écran d'accueil « Plan » : ce qu'il y a à faire maintenant, puis la journée heure par heure. */
 export default function Today() {
   const { state, idx, actions } = useStore();
   const { navigate, openModal } = useUI();
