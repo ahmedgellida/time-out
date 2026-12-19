@@ -109,16 +109,16 @@ export default function ReminderManager() {
     if (act === 'start' && r.kind === 'task') {
       const t = st.tasks.find((x) => x.id === r.id);
       if (t && t.status !== 'done' && st.activeTimer?.taskId !== t.id) actions.startTimer(t.id);
-      navigate('planner');
+      navigate('today');
     }
     if (act === 'later' && r.kind === 'task') {
-      navigate('planner');
+      navigate('today');
       if (st.tasks.some((x) => x.id === r.id)) openModal('later', { taskId: r.id });
     }
     if (act === 'done' && r.kind === 'task') {
       const t = st.tasks.find((x) => x.id === r.id);
       if (t && t.status !== 'done') actions.setTaskStatus(t.id, 'done');
-      navigate('planner');
+      navigate('today');
     }
     if (act === 'done' && r.kind === 'habit') {
       const h = (st.habits || []).find((x) => x.id === r.id);
@@ -253,7 +253,7 @@ export default function ReminderManager() {
                 size="sm"
                 variant="primary"
                 onClick={() => {
-                  navigate('planner');
+                  navigate('today');
                   dismiss(t.key);
                 }}
               >

@@ -48,7 +48,6 @@ import { DeviceAutomation } from './components/DeviceExtras';
 import { BottomNav, Fab } from './components/MobileNav';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
-import Planner from './views/Planner';
 import Capacity from './views/Capacity';
 import LongPlan from './views/LongPlan';
 import WeeklyReview from './views/WeeklyReview';
@@ -98,10 +97,11 @@ const TITLES = {
   stats: 'Statistiques',
 };
 
-// Navigation par hash : #/today (accueil), #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
+// Navigation par hash : #/today (accueil), #/dashboard, #/goals, #/goal/<id>, #/today, #/capacity, #/plan
 const parseHash = () => {
   const [, view = 'today', goalId = null] = window.location.hash.split('/');
-  return { view: VIEWS.includes(view) ? view : 'today', goalId };
+  // Planning fusionné dans Aujourd'hui (#60) : les anciens liens #/today y mènent.
+  return { view: VIEWS.includes(view) && view !== 'planner' ? view : 'today', goalId };
 };
 
 export default function App() {
@@ -181,7 +181,6 @@ export default function App() {
             {route.view === 'goals' && <GoalsView />}
             {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}
             {route.view === 'goal' && goalMissing && <GoalsView />}
-            {route.view === 'planner' && <Planner />}
             {route.view === 'capacity' && <Capacity />}
             {route.view === 'plan' && <LongPlan />}
             {route.view === 'review' && <WeeklyReview />}

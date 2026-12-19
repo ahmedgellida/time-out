@@ -1275,7 +1275,7 @@ function Backlog({ anchor }) {
   );
 }
 
-export default function Planner() {
+export default function Planner({ embedded = false }) {
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   // Téléphone : ouvre sur la vue Jour (choix gardé le temps de la session) ; écran large : dernier choix mémorisé.
@@ -1353,7 +1353,8 @@ export default function Planner() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="hidden text-2xl font-bold tracking-tight sm:block">Planificateur</h1>
+          {!embedded && <h1 className="hidden text-2xl font-bold tracking-tight sm:block">Planificateur</h1>}
+          {embedded && <h2 className="hidden text-lg font-semibold tracking-tight sm:block">Planning</h2>}
           <p className="text-base font-semibold capitalize text-zinc-800 sm:mt-1 sm:text-sm sm:font-normal sm:text-zinc-500 dark:text-zinc-100 sm:dark:text-zinc-400">{title}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

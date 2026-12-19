@@ -36,7 +36,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
   const minMs = now.getTime() - GRACE * 60000;
   const out = [];
   const push = (key, when, title, body, url) => {
-    if (when.getTime() >= minMs) out.push({ key, fireAt: when.toISOString(), title, body: body || '', url: url || './#/planner' });
+    if (when.getTime() >= minMs) out.push({ key, fireAt: when.toISOString(), title, body: body || '', url: url || './#/today' });
   };
   const hDone = doneDates(state.habitLogs);
   const announced = new Set(c.deadlineNotified || []);
@@ -82,7 +82,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
 
     // Remplissage automatique du matin : annonce des sessions qui seront placées à l'ouverture.
     const af = autoFillNotice(state, date, morning);
-    if (af) push(`af:${date}`, at(date, af.time), af.title, af.body, './#/planner');
+    if (af) push(`af:${date}`, at(date, af.time), af.title, af.body, './#/today');
 
     if (c.morning && tasks.length) {
       const total = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);

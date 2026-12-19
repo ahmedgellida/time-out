@@ -94,11 +94,11 @@ export function extraAlerts(state, idx, cfg, date) {
     const extra = [fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean);
     const running = state.activeTimer?.taskId === t.id;
     const started = running || (idx.actualByTask?.[t.id] || 0) > 0;
-    if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'task', taskId: t.id, title: t.title, body: [`${leadLabel(early)} à ${t.startTime}`, ...extra].join(' · '), url: './#/planner' });
+    if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'task', taskId: t.id, title: t.title, body: [`${leadLabel(early)} à ${t.startTime}`, ...extra].join(' · '), url: './#/today' });
     if (c.nudge !== false && !started) {
       const end = c.endAlert !== false && t.estimatedMinutes > 0 ? start + t.estimatedMinutes : null; // la fin prévue a sa propre alerte
       for (const z of nudges(start, end))
-        out.push({ key: nudgeKey(key, z.i), min: z.min, win, kind: 'task', taskId: t.id, title: t.title, body: [`${nth(z.i)}Prévue à ${t.startTime} · pas encore commencée ?`, goal?.title].filter(Boolean).join(' · '), url: './#/planner' });
+        out.push({ key: nudgeKey(key, z.i), min: z.min, win, kind: 'task', taskId: t.id, title: t.title, body: [`${nth(z.i)}Prévue à ${t.startTime} · pas encore commencée ?`, goal?.title].filter(Boolean).join(' · '), url: './#/today' });
     }
     if (c.endAlert !== false && t.estimatedMinutes > 0 && start + t.estimatedMinutes < 1440)
       out.push({
@@ -108,7 +108,7 @@ export function extraAlerts(state, idx, cfg, date) {
         taskId: t.id,
         title: t.title,
         body: [`Fin prévue (${minToTime(start + t.estimatedMinutes)})`, running ? 'chronomètre en cours' : `${fmtMinutes(t.estimatedMinutes)} prévues`, 'terminée ou à prolonger ?'].join(' · '),
-        url: './#/planner',
+        url: './#/today',
       });
   }
 
@@ -415,7 +415,7 @@ export function parseReminderKey(key = '') {
 /** Notification système (via le service worker si possible : obligatoire sur Android). */
 export async function systemNotify({ key, title, body, url }) {
   if (notifPermission() !== 'granted') return false;
-  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner', key }, timestamp: Date.now(), ...notifStyle(key) };
+  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/today', key }, timestamp: Date.now(), ...notifStyle(key) };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {

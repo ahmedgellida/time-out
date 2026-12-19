@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun, SunMedium } from 'lucide-react';
+import { BarChart3, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun, SunMedium } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
@@ -8,7 +8,7 @@ import { AccountChip } from './Account';
 
 export const NAV = [
   { view: 'today', label: "Aujourd'hui", icon: SunMedium },
-  { view: 'planner', label: 'Planning', icon: CalendarDays },
+  // Planning : fusionné dans Aujourd'hui (#60).
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
   { view: 'capacity', label: 'Solde-time', icon: Hourglass },
   // Vue d'ensemble, Plan long terme et Revue hebdo : retirés du menu (liens en bas de la page Aujourd'hui).

@@ -13,7 +13,7 @@ export function BottomNav() {
   const { route, navigate } = useUI();
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95">
-      <div className="mx-auto grid max-w-lg grid-cols-4">
+      <div className={cx('mx-auto grid max-w-lg', TABS.length === 3 ? 'grid-cols-3' : 'grid-cols-4')}>
         {TABS.map(({ view, label, icon: Icon, also }) => {
           const active = route.view === view || also?.includes(route.view);
           return (

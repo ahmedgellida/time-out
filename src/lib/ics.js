@@ -48,7 +48,7 @@ function fold(line) {
 function details(t, idx) {
   const goal = idx.goalById[t.goalId];
   const ms = t.milestoneId ? idx.milestoneById?.[t.milestoneId] : null;
-  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `Time-Out : ${APP_URL}#/planner`].filter(Boolean).join('\n');
+  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `Time-Out : ${APP_URL}#/today`].filter(Boolean).join('\n');
 }
 
 export const PERIODS = [
