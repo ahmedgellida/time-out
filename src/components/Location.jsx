@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
+import { Car, ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
 import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
+import { travelFromHere } from '../lib/travel';
 import { useStore } from '../store/store';
 
 export { mapsUrl };
@@ -12,9 +13,10 @@ export { mapsUrl };
  * (bouton qui ouvre Maps, puis « Coller le lien » ou collage dans le champ) ; mini-carte du lieu.
  * onChange({ location, locationUrl }).
  */
-export function LocationField({ value, url, travel = 0, start = '', onChange }) {
+export function LocationField({ value, url, travel = 0, travelAuto = false, start = '', onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [calc, setCalc] = useState({ busy: false, err: '' });
   const v = value || '';
   const { state } = useStore();
   // Lieux déjà utilisés (#66) : proposés quand le champ est vide, filtrés pendant la frappe.
@@ -131,14 +133,37 @@ export function LocationField({ value, url, travel = 0, start = '', onChange }) 
             <select
               className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={Number(travel) || 0}
-              onChange={(e) => onChange({ travelMinutes: Number(e.target.value) || null })}
+              onChange={(e) => onChange({ travelMinutes: Number(e.target.value) || null, travelAuto: false })}
             >
               {[...new Set([...TRAVEL_CHOICES, Number(travel) || 0])].sort((x, y) => x - y).map((m) => (
                 <option key={m} value={m}>{m ? fmtMinutes(m) : 'Aucun'}</option>
               ))}
             </select>
+            <button
+              type="button"
+              disabled={calc.busy}
+              onClick={async () => {
+                setCalc({ busy: true, err: '' });
+                try {
+                  const m = await travelFromHere(v, url, true);
+                  onChange({ travelMinutes: m, travelAuto: true });
+                  setCalc({ busy: false, err: '' });
+                } catch (e) {
+                  setCalc({ busy: false, err: e.message || 'Calcul impossible.' });
+                }
+              }}
+              className="travel-calc inline-flex items-center gap-1 rounded-md border border-indigo-200 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:border-indigo-500/40 dark:text-indigo-300"
+            >
+              <Car className="h-3.5 w-3.5" /> {calc.busy ? 'Calcul…' : 'Calculer depuis ma position'}
+            </button>
+            {calc.err && <span className="w-full text-xs text-red-600">{calc.err}</span>}
+            {travelAuto && Number(travel) > 0 && (
+              <span className="travel-auto w-full text-xs text-indigo-700 dark:text-indigo-300">
+                Calculé depuis votre position (en voiture, sans la circulation) et recalculé tant que l’application est ouverte ; une tâche est repoussée si vous ne pouvez plus arriver à l’heure.
+              </span>
+            )}
             {Number(travel) > 0 && (
-              <span className="text-xs text-zinc-500">
+              <span className="w-full text-xs text-zinc-500">
                 {start ? `Alerte « Partez maintenant » à ${minToTime((timeToMin(start) - Number(travel) + 1440) % 1440)}.` : 'Indiquez une heure de début pour recevoir l’alerte de départ.'}
               </span>
             )}

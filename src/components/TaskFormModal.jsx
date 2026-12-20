@@ -71,7 +71,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       if (m) return setError(`Créneau ${i + 2} (${fmtDate(x.date)}) : ${m}`);
     }
     const data = {
-      title: form.title.trim(), notes: form.notes, location: (form.location || '').trim() || null, locationUrl: (form.location || '').trim() ? form.locationUrl || null : null, travelMinutes: (form.location || '').trim() ? Number(form.travelMinutes) || null : null, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, 
+      title: form.title.trim(), notes: form.notes, location: (form.location || '').trim() || null, locationUrl: (form.location || '').trim() ? form.locationUrl || null : null, travelMinutes: (form.location || '').trim() ? Number(form.travelMinutes) || null : null, travelAuto: Boolean((form.location || '').trim() && form.travelMinutes && form.travelAuto), goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, 
       anchor: form.anchor || null, habitId: (form.anchor === 'habit' && form.habitId) || null, commitmentId: (form.anchor === 'commitment' && form.commitmentId) || null,
       until: form.recurrence !== 'none' ? form.until || null : null,
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
@@ -83,7 +83,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     let siblings = [];
     if (all) {
       const timeChanged = (form.startTime || null) !== (task.startTime || null) || Number(form.estimatedMinutes) !== Number(task.estimatedMinutes);
-      const common = { title: data.title, notes: data.notes, location: data.location, locationUrl: data.locationUrl, travelMinutes: data.travelMinutes, goalId: data.goalId, milestoneId: data.milestoneId, anchor: data.anchor, habitId: data.habitId, commitmentId: data.commitmentId };
+      const common = { title: data.title, notes: data.notes, location: data.location, locationUrl: data.locationUrl, travelMinutes: data.travelMinutes, travelAuto: data.travelAuto, goalId: data.goalId, milestoneId: data.milestoneId, anchor: data.anchor, habitId: data.habitId, commitmentId: data.commitmentId };
       siblings = series
         .filter((t) => t.id !== task.id)
         .map((t) => ({ t, patch: { ...common, ...(timeChanged ? { startTime: t.date ? data.startTime : null, estimatedMinutes: data.estimatedMinutes } : {}) } }));
@@ -314,7 +314,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             </Field>
           )}
         </div>
-        <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
+        <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} travelAuto={form.travelAuto} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
         <Field label="Notes">
           <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />
         </Field>

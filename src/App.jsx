@@ -44,6 +44,7 @@ import Toast from './components/Toast';
 import LockGate from './components/LockScreen';
 import { ContactWatcher } from './components/Contacts';
 import { ShareManager } from './components/Share';
+import TravelWatcher from './components/TravelWatcher';
 import { DeviceAutomation } from './components/DeviceExtras';
 import { BottomNav, Fab } from './components/MobileNav';
 import GoalsView from './views/GoalsView';
@@ -198,6 +199,7 @@ export default function App() {
       <AuthReturn />
       <ContactWatcher />
       <ShareManager />
+      <TravelWatcher />
       <LockGate />
       <DeviceAutomation />
 
