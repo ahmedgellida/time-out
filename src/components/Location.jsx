@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Car, ClipboardPaste, Crosshair, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
+import { Car, Crosshair, History, Link2, MapPin, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { TRAVEL_CHOICES, coordsOf, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { TRAVEL_CHOICES, coordsOf, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { geoAllowed, getLiveTravel, knownCoords, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
@@ -11,11 +11,10 @@ export { mapsUrl };
 
 /**
  * Champ « Lieu » des fiches tâche et événement (#64, #65) : le lieu se choisit dans Google Maps
- * (bouton qui ouvre Maps, puis « Coller le lien » ou collage dans le champ) ; mini-carte du lieu.
+ * (bouton « Placer sur la carte » ; collage d'un lien ou de coordonnées dans le champ) ; mini-carte du lieu.
  * onChange({ location, locationUrl }).
  */
 export function LocationField({ value, url, travel = 0, travelAuto = false, start = '', onChange }) {
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [picking, setPicking] = useState(false);
   // Lien court (maps.app.goo.gl) : la position n'est pas dans le lien et ne peut pas être lue (#76).
@@ -54,39 +53,11 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
     setMsg('Coordonnées enregistrées : position exacte du lieu.');
     return true;
   };
-  const paste = async () => {
-    setMsg('');
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!applyCoords(text) && !apply(text)) setMsg('Le presse-papiers ne contient ni lien Google Maps ni coordonnées. Dans Maps : Partager › Copier le lien.');
-    } catch {
-      setMsg('Collage refusé : faites un appui long dans le champ Lieu puis « Coller ».');
-    }
-  };
-  const here = () => {
-    if (!navigator.geolocation) return setMsg('Position non disponible sur cet appareil.');
-    setBusy(true);
-    setMsg('');
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setBusy(false);
-        const c = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
-        const name = v && !parseMapsShare(v) ? v : 'Ma position';
-        onChange({ location: name, locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
-        // #74 : la position actuelle devient celle du lieu nommé ; à faire seulement sur place.
-        if (name !== 'Ma position') setMsg(`Votre position actuelle est enregistrée pour « ${name} ». Faites-le seulement quand vous êtes sur ce lieu ; sinon, choisissez-le dans Google Maps.`);
-      },
-      () => {
-        setBusy(false);
-        setMsg('Position refusée ou introuvable.');
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
+
   const btn = 'inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800';
 
   return (
-    <Field label="Lieu" hint={msg || (url ? undefined : 'Choisissez le lieu dans Google Maps, puis Partager › Copier le lien, et revenez coller le lien ici.')}>
+    <Field label="Lieu" hint={msg || (url ? undefined : 'Touchez « Placer sur la carte » pour poser le repère du lieu : le temps de trajet en dépend.')}>
       <div className="location-field space-y-2">
         <div className="relative">
           <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -132,16 +103,7 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <a href={pickUrl(v)} target="_blank" rel="noopener noreferrer" className={cx(btn, 'border-indigo-200 text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300')}>
-            <MapIcon className="h-3.5 w-3.5" /> Choisir dans Google Maps
-          </a>
-          <button type="button" onClick={paste} className={btn}>
-            <ClipboardPaste className="h-3.5 w-3.5" /> Coller le lien
-          </button>
-          <button type="button" onClick={here} disabled={busy} className={btn} title="Utiliser ma position actuelle">
-            <LocateFixed className="h-3.5 w-3.5" /> {busy ? '…' : 'Ma position'}
-          </button>
-          <button type="button" onClick={() => setPicking(true)} className={cx(btn, 'map-pick', short && 'border-amber-400 text-amber-800 dark:text-amber-300')} title="Poser le repère du lieu sur une carte">
+          <button type="button" onClick={() => setPicking(true)} className={cx(btn, 'map-pick', short ? 'border-amber-400 text-amber-800 dark:text-amber-300' : 'border-indigo-200 text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300')} title="Poser le repère du lieu sur une carte">
             <Crosshair className="h-3.5 w-3.5" /> Placer sur la carte
           </button>
         </div>
@@ -160,7 +122,7 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
         {url && (
           <p className="location-linked flex min-w-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
             <Link2 className="h-3.5 w-3.5 shrink-0" />
-            <a href={url} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">Lié à Google Maps</a>
+            <a href={url} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">{short ? 'Lié à Google Maps' : 'Position enregistrée · voir dans Google Maps'}</a>
           </p>
         )}
         {short && (
