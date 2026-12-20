@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v9';
+const CACHE = 'stepstime-v10';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -42,6 +42,7 @@ const SNOOZE_MIN = 10;
 const baseKey = (tag) => String(tag || '').split('|snooze|')[0];
 
 function actionsFor(key) {
+  if (/:depart:\d+$/.test(key)) return [{ action: 'route', title: '🧭 Itinéraire' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('t:') && /:relance\d*$/.test(key)) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'later', title: '⏰ Reporter' }];
   if (key.startsWith('t:') && key.endsWith(':fin')) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
@@ -133,6 +134,9 @@ self.addEventListener('notificationclick', (e) => {
     (async () => {
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const client = list.find((c) => c.url.startsWith(self.registration.scope));
+      // Alerte de départ : ouvre l'itinéraire Google Maps (liens Google Maps uniquement).
+      const go = new URL(data.url || './', self.registration.scope).searchParams.get('go');
+      if (go && act !== 'snooze' && /^https:\/\/(?:www\.google\.[a-z.]+\/maps|maps\.app\.goo\.gl\/|maps\.google\.[a-z.]+\/)/.test(go)) return self.clients.openWindow(go);
       if (act === 'snooze') {
         await snoozeOnServer(data);
         // Rappel local (application ouverte en arrière-plan) : reporté aussi.
