@@ -2,6 +2,7 @@
 import { addDays, fmtMinutes, minToTime, timeToMin, toISO } from './dates';
 import { freeSlots, weekdayOf } from './capacity';
 import { anchorError } from './taskAnchor';
+import { commitmentsOn } from './ramadan';
 
 const ceil5 = (m) => Math.ceil(m / 5) * 5;
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -12,7 +13,7 @@ export function nextFreeStart(state, task, date, from, minutes) {
     .filter((t) => t.id !== task.id && t.date === date && t.startTime && open(t))
     .map((t) => [timeToMin(t.startTime), timeToMin(t.startTime) + (t.estimatedMinutes || 30)]);
   const settings = { ...state.settings, minSlot: Math.min(state.settings?.minSlot || 30, minutes) };
-  for (const [a, b] of freeSlots(state.commitments || [], weekdayOf(date), settings, busy)) {
+  for (const [a, b] of freeSlots(commitmentsOn(state.commitments || [], date, settings), weekdayOf(date), settings, busy)) {
     const s = ceil5(Math.max(a, from));
     if (s + minutes <= b) return s;
   }

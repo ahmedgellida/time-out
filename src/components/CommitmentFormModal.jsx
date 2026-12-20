@@ -39,7 +39,7 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
     const kept = places.filter((p) => String(p.name || '').trim() || p.url).map((p, i) => ({ ...p, name: String(p.name || '').trim() || `Lieu ${i + 1}` }));
     const names = kept.map((p) => p.name.toLowerCase());
     if (new Set(names).size !== names.length) return setError('Deux lieux portent le même nom : renommez-en un.');
-    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end, fill: form.type !== 'sleep' && form.fill !== false, places: kept };
+    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end, fill: form.type !== 'sleep' && form.fill !== false, skipHolidays: Boolean(form.skipHolidays), places: kept };
     if (editing) {
       actions.updateCommitment(commitment.id, data);
       // Lieu renommé ou replacé : les tâches de l'activité qui l'utilisent suivent.
@@ -122,6 +122,13 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
             Soit <span className="font-semibold">{fmtMinutes(commitmentWeeklyMinutes(form))}</span> par semaine.
           </p>
         )}
+        <label className="skip-holidays flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(form.skipHolidays)} onChange={(e) => setForm((f) => ({ ...f, skipHolidays: e.target.checked }))} />
+          <span>
+            <span className="font-medium">Ne pas programmer les jours fériés</span>
+            <span className="block text-xs text-zinc-500">Les jours fériés du Maroc (et les ponts si vous les avez activés dans Réglages), cette activité est suspendue : son créneau redevient libre pour vos tâches.</span>
+          </span>
+        </label>
         {form.type !== 'sleep' ? (
           <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
             <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={form.fill !== false} onChange={(e) => setForm((f) => ({ ...f, fill: e.target.checked }))} />

@@ -28,7 +28,8 @@ function habitWindow(h, date) {
 
 /** Créneau d'une activité obligatoire à une date (jour où elle commence), ou { off }. */
 function commitmentWindow(c, date, settings) {
-  const cc = commitmentsOn([c], date, settings)[0] || c;
+  const cc = commitmentsOn([c], date, settings)[0];
+  if (!cc) return { off: true }; // suspendue ce jour férié
   if (!cc.days?.includes(weekdayOf(date))) return { off: true };
   const a = timeToMin(cc.start);
   let b = timeToMin(cc.end);

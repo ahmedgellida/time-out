@@ -5,7 +5,7 @@
 // { enabled, shift: { 'ramadan-1448': 1 }, work, workStart, workEnd, suhoor, ftour, tarawih } (minutes, 0 = aucun).
 import { addDays, timeToMin, todayISO } from './dates';
 import { prayerTimes } from './prayer';
-import { YEARS_AHEAD, hijriParts, holidayShift, holidaysForYear, holidaysOf, yearsAround } from './holidays';
+import { YEARS_AHEAD, allHolidayPeriods, hijriParts, holidayShift, holidaysForYear, holidaysOf, yearsAround } from './holidays';
 
 export const DEFAULT_RAMADAN = {
   enabled: false, shift: {}, confirmed: [],
@@ -103,11 +103,32 @@ const workCache = new WeakMap();
  * Hors Ramadan : la liste d'origine, inchangée.
  */
 export function commitmentsOn(commitments = [], iso, settings) {
+  const list = holidayFiltered(commitments, iso, settings);
+  return list === commitments ? ramadanCommitments(commitments, iso, settings) : ramadanCommitments(list, iso, settings, false);
+}
+
+/** Jour férié (ou pont) à la date `iso`, quels que soient les réglages généraux : les activités le demandent pour elles-mêmes. */
+export function isHolidayDate(settings, iso) {
+  return Boolean(iso) && allHolidayPeriods(settings).some((p) => iso >= p.from && iso <= p.to);
+}
+
+/** Retire, un jour férié, les activités marquées skipHolidays ; renvoie la liste d'origine sinon. */
+const holCache = new WeakMap();
+function holidayFiltered(commitments, iso, settings) {
+  if (!commitments?.some?.((c) => c?.skipHolidays) || !isHolidayDate(settings, iso)) return commitments;
+  const hit = holCache.get(commitments);
+  if (hit && hit.settings === settings) return hit.out;
+  const out = commitments.filter((c) => !c?.skipHolidays);
+  holCache.set(commitments, { settings, out });
+  return out;
+}
+
+function ramadanCommitments(commitments, iso, settings, cache = true) {
   const cfg = settings?.ramadan;
   const work = cfg?.work && cfg.workStart && cfg.workEnd;
   const sleep = cfg?.sleep && cfg.sleepStart && cfg.sleepEnd && cfg.sleepStart !== cfg.sleepEnd;
   if (!cfg?.enabled || (!work && !sleep) || !ramadanAt(settings, iso)) return commitments;
-  const hit = workCache.get(commitments);
+  const hit = cache && workCache.get(commitments);
   if (hit && hit.cfg === cfg) return hit.out;
   const out = commitments.map((c) =>
     work && c.type === 'work' && timeToMin(c.end) > timeToMin(c.start)
