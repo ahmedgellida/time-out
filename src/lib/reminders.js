@@ -2,6 +2,7 @@
 // Aucun serveur : les rappels sont calculés sur l'appareil tant que Time-Out est ouvert
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
+import { haptic } from './haptic';
 import { addDays, fmtMinutes, minToTime, timeToMin, todayISO } from './dates';
 import { doneDates, habitNotice, habitTasksOn, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
@@ -190,31 +191,74 @@ export async function shareNotifPrefs(cfg = getReminderConfig()) {
 /**
  * Alerte dans l'application ouverte : vibration + court carillon (le rappel serveur n'est pas
  * affiché quand Time-Out est à l'écran, c'est donc la seule alerte audible à ce moment-là).
+ * iPhone : Safari bloque le son tant qu'il n'a pas été « débloqué » par un toucher, et n'a pas
+ * d'API Vibration. unlockAlarmAudio() est donc appelé au premier toucher (voir ReminderManager),
+ * et un retour haptique de secours remplace la vibration.
  */
 let audioCtx = null;
-export function alarmInApp(cfg = getReminderConfig()) {
+function ctx() {
+  const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AC();
+  return audioCtx;
+}
+/** À appeler pendant un geste de l'utilisateur : rend le carillon audible ensuite (Safari, Chrome). */
+export function unlockAlarmAudio() {
   try {
-    navigator.vibrate?.(cfg.alarm ? VIBRATE_ALARM : VIBRATE_SOFT);
+    const c = ctx();
+    if (!c) return false;
+    if (c.state !== 'running') c.resume?.();
+    // Un son vide joué pendant le geste suffit à débloquer Safari pour la suite.
+    const b = c.createBuffer(1, 1, 22050);
+    const src = c.createBufferSource();
+    src.buffer = b;
+    src.connect(c.destination);
+    src.start(0);
+    return c.state === 'running';
+  } catch {
+    return false;
+  }
+}
+export const alarmAudioReady = () => Boolean(audioCtx && audioCtx.state === 'running');
+
+export function alarmInApp(cfg = getReminderConfig()) {
+  const pattern = cfg.alarm ? VIBRATE_ALARM : VIBRATE_SOFT;
+  try {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    else {
+      // iPhone : petits « tics » haptiques au rythme de la vibration (Safari 18 et plus).
+      let t = 0;
+      pattern.forEach((ms, i) => {
+        if (i % 2 === 0) for (let k = 0; k < Math.max(1, Math.round(ms / 200)); k++) setTimeout(() => haptic(), t + k * 120);
+        t += ms;
+      });
+    }
   } catch {
     /* pas de vibreur */
   }
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    audioCtx = audioCtx || new AC();
-    audioCtx.resume?.();
-    const t0 = audioCtx.currentTime + 0.05;
-    const notes = cfg.alarm ? [880, 1175, 880, 1175, 1568] : [880, 1175];
+    const c = ctx();
+    if (!c) return;
+    // Alerte insistante : sonner même téléphone en mode silencieux (iPhone, Safari 17 et plus).
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = cfg.alarm ? 'playback' : 'auto';
+    } catch {
+      /* non pris en charge */
+    }
+    c.resume?.();
+    const t0 = c.currentTime + 0.05;
+    const notes = cfg.alarm ? [880, 1175, 880, 1175, 1568, 0, 880, 1175, 880, 1175, 1568] : [880, 1175];
     notes.forEach((f, i) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+      if (!f) return;
+      const o = c.createOscillator();
+      const g = c.createGain();
       o.type = 'sine';
       o.frequency.value = f;
       const t = t0 + i * 0.28;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(c.destination);
       o.start(t);
       o.stop(t + 0.27);
     });

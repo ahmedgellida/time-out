@@ -5,7 +5,7 @@ import { deadlineReminderOf } from '../lib/deadlines';
 import { departureAlertOf } from '../lib/departures';
 import { WEEKDAYS_LONG } from '../lib/constants';
 import { AlertTriangle, Bell, BellOff, BellRing, Vibrate } from 'lucide-react';
-import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
+import { alarmInApp, getReminderConfig, notifPermission, unlockAlarmAudio, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
 import { isIOS, isStandalone } from '../lib/install';
 import { Button, Field, inputCls } from './ui';
 import PushSection from './PushSection';
@@ -58,7 +58,8 @@ function AlertStyle({ cfg, save }) {
           <span className="block text-zinc-500">Pour les tâches et les événements (sur les appareils qui le permettent).</span>
         </span>
       </label>
-      <details className="rounded-md border border-zinc-200 bg-white p-2.5 dark:border-zinc-700 dark:bg-zinc-900">
+      <SoundTest cfg={cfg} ios={ios} />
+      <details open={ios} className="rounded-md border border-zinc-200 bg-white p-2.5 dark:border-zinc-700 dark:bg-zinc-900">
         <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-indigo-700 dark:text-indigo-300">
           <Vibrate className="h-3.5 w-3.5" /> Grande notification en haut de l’écran, avec sonnerie : réglage du téléphone
         </summary>
@@ -80,6 +81,33 @@ function AlertStyle({ cfg, save }) {
           )}
         </div>
       </details>
+    </div>
+  );
+}
+
+/** Essai immédiat de l'alerte jouée quand Time-Out est ouvert (le toucher débloque aussi le son sur iPhone). */
+function SoundTest({ cfg, ios }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      <Button
+        size="sm"
+        className="sound-test"
+        onClick={() => {
+          unlockAlarmAudio();
+          alarmInApp(cfg);
+          setDone(true);
+        }}
+      >
+        <BellRing className="h-3.5 w-3.5" /> Tester le son et le vibreur
+      </Button>
+      {done && (
+        <p className="text-zinc-500">
+          {ios
+            ? 'Vous devez entendre un carillon. Rien ? Montez le volume (boutons sur le côté). L’iPhone ne permet pas à une application web de vibrer longtemps : seuls de petits « tics » sont possibles quand Time-Out est ouvert. Application fermée, le son et la vibration viennent de Réglages → Notifications → Time-Out → Sons (voir ci-dessous).'
+            : 'Vous devez entendre un carillon et sentir la vibration. Rien ? Montez le volume et vérifiez que le téléphone n’est pas en mode silencieux.'}
+        </p>
+      )}
     </div>
   );
 }

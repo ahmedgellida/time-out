@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X, Navigation } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { alarmInApp, dueReminders, getLog, getReminderConfig, isNudgeKey, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
+import { alarmInApp, dueReminders, unlockAlarmAudio, getLog, getReminderConfig, isNudgeKey, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
 import { noteDelivered, noteTick } from '../lib/missedAlerts';
 import { Button, IconButton } from './ui';
@@ -48,10 +48,19 @@ export default function ReminderManager() {
       if (!foreground) systemNotify(r);
     }
     // Application à l'écran : son + vibration pour les tâches et habitudes (pas seulement un encadré).
-    if (foreground && due.some((r) => r.kind === 'task' || r.kind === 'habit')) alarmInApp(cfg);
+    if (foreground && due.some((r) => ['task', 'habit', 'depart', 'event'].includes(r.kind))) alarmInApp(cfg);
     // Dans l'application, le bilan est déjà annoncé par son bandeau : pas de rappel en double.
     const toastable = due.filter((r) => r.kind !== 'report');
     setToasts((ts) => [...ts.filter((t) => !toastable.some((r) => r.key === t.key)), ...toastable]);
+  }, []);
+
+  // Safari (iPhone) ne joue un son qu'après un toucher : on débloque le carillon à chaque toucher
+  // (iOS le suspend de nouveau quand l'application passe en arrière-plan).
+  useEffect(() => {
+    const unlock = () => unlockAlarmAudio();
+    const evs = ['pointerdown', 'touchend', 'keydown'];
+    evs.forEach((e) => window.addEventListener(e, unlock, { passive: true }));
+    return () => evs.forEach((e) => window.removeEventListener(e, unlock));
   }, []);
 
   useEffect(() => {
