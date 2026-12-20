@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v10';
+const CACHE = 'stepstime-v11';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -95,8 +95,11 @@ self.addEventListener('push', (e) => {
   e.waitUntil(
     Promise.all([self.clients.matchAll({ type: 'window', includeUncontrolled: true }), notifPrefs()]).then(([list, prefs]) => {
       // Rappels locaux actifs sur cet appareil + Time-Out à l'écran : l'application sonne déjà.
-      const visible = list.some((c) => c.visibilityState === 'visible');
-      if (visible && prefs.local !== false && !key.startsWith('test:')) return undefined;
+      // iPhone : toujours afficher (#83). Safari peut croire l'application à l'écran alors qu'elle est suspendue,
+      // et une notification push non affichée peut faire annuler l'abonnement par iOS.
+      const ios = /iPhone|iPad|iPod/.test(self.navigator.userAgent) || (/Macintosh/.test(self.navigator.userAgent) && self.navigator.maxTouchPoints > 1);
+      const onScreen = list.some((c) => c.visibilityState === 'visible' && c.focused);
+      if (!ios && onScreen && prefs.local !== false && !key.startsWith('test:')) return undefined;
       return self.registration.showNotification(d.title || 'Time-Out', {
         body: d.body || '',
         tag: key || undefined,

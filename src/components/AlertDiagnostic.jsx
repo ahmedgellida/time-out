@@ -3,7 +3,7 @@ import { CheckCircle2, RefreshCw, Stethoscope, XCircle, AlertTriangle } from 'lu
 import { useStore } from '../store/store';
 import { addDays, todayISO } from '../lib/dates';
 import { EXACT_SUFFIX, getReminderConfig, notifPermission, wantsExact } from '../lib/reminders';
-import { currentSubscription, lastScheduleSync, pushDiagnostic, pushSupported, supabaseReady, syncPushSchedule } from '../lib/push';
+import { currentSubscription, lastScheduleError, lastScheduleSync, pushDiagnostic, pushSupported, supabaseReady, syncPushSchedule } from '../lib/push';
 import { Button } from './ui';
 
 const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '');
@@ -54,6 +54,7 @@ export default function AlertDiagnostic() {
       out.error = e.message;
     }
     out.synced = lastScheduleSync();
+    out.syncError = lastScheduleError();
     setRes(out);
     setBusy(false);
   };
@@ -123,6 +124,11 @@ export default function AlertDiagnostic() {
                           ? `Cet appareil est inscrit au serveur (${mine.label})`
                           : 'Abonnement présent mais appareil inconnu du serveur : désactivez puis réactivez les alertes'}
                   </Line>
+                  {res.syncError && (
+                    <Line ok={false}>
+                      {`Dernier envoi du programme en échec ${when(res.syncError.at)} : ${res.syncError.message}`}
+                    </Line>
+                  )}
                   <Line ok={Boolean(res.synced)} warn>
                     {res.synced
                       ? `Programme envoyé au serveur depuis cet appareil ${when(res.synced.at)} (${res.synced.n} alerte${res.synced.n > 1 ? 's' : ''}, ${res.synced.devices} appareil${res.synced.devices > 1 ? 's' : ''})`

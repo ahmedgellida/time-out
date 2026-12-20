@@ -14,6 +14,15 @@ import { upcomingPushes } from './pushSchedule';
 const DEVICE_KEY = 'stepstime-device-id';
 const SYNCED_KEY = 'stepstime-push-synced';
 
+/** Dernière erreur d'envoi du programme ({ at, message } ou null) (#83). */
+export function lastScheduleError() {
+  try {
+    return JSON.parse(localStorage.getItem('stepstime-push-error') || 'null');
+  } catch {
+    return null;
+  }
+}
+
 /** Dernier envoi du programme des rappels au serveur depuis cet appareil ({ at, n, devices } ou null). */
 export function lastScheduleSync() {
   try {
@@ -171,7 +180,16 @@ export async function removePushDevice(id) {
 
 /** À l'ouverture : renouvelle l'abonnement s'il a changé et met à jour les réglages de l'appareil. */
 export async function refreshDevice() {
-  const sub = await currentSubscription();
+  let sub = await currentSubscription();
+  // Abonnement perdu (iOS peut l'annuler) alors que les notifications restent autorisées : on se réabonne (#83).
+  if (!sub && pushSupported() && supabaseReady() && Notification.permission === 'granted' && getReminderConfig().enabled) {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) });
+    } catch {
+      sub = null; // iPhone : peut exiger un toucher ; le bandeau « Activer les alertes » le propose alors
+    }
+  }
   if (!sub || !supabaseReady()) return false;
   await saveDevice(sub);
   return true;
