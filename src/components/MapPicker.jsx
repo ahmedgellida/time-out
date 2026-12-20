@@ -13,7 +13,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
   const box = useRef(null);
   const map = useRef(null);
   const [q, setQ] = useState(name);
-  const [msg, setMsg] = useState('Déplacez la carte pour mettre le repère sur le lieu exact.');
+  const [msg, setMsg] = useState(start ? 'Déplacez la carte pour mettre le repère sur le lieu exact.' : 'Google n’a pas donné la position de ce lieu : placez le repère sur le lieu exact.');
 
   useEffect(() => {
     const here = getLiveTravel().here;
@@ -22,24 +22,43 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     map.current = m;
     setTimeout(() => m.invalidateSize(), 150);
-    // Aucun point connu : on part de la position actuelle (si déjà autorisée), le lieu est souvent proche.
-    if (!start && !here && geoAllowed() && navigator.geolocation)
-      navigator.geolocation.getCurrentPosition((p) => map.current === m && m.setView([p.coords.latitude, p.coords.longitude], 15), () => {}, { timeout: 10000, maximumAge: 120000 });
+    if (start) return () => m.remove();
+    // Aucun point connu (lien court, #77) : partir de la position actuelle, puis chercher le lieu par son nom autour.
+    const near = new Promise((res) => {
+      if (here || !geoAllowed() || !navigator.geolocation) return res();
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          if (map.current === m) m.setView([p.coords.latitude, p.coords.longitude], 15);
+          res();
+        },
+        () => res(),
+        { timeout: 8000, maximumAge: 120000 }
+      );
+    });
+    near.then(() => map.current === m && name.trim() && search(name));
     return () => m.remove();
   }, [start]);
 
-  const search = async () => {
-    const text = q.trim();
-    if (!text) return;
+  /** Recherche OpenStreetMap près du centre ; si le nom exact est introuvable, essaie avec moins de mots (« Bouskoura garrage » → « Bouskoura »). */
+  const search = async (text = q) => {
+    const words = String(text).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
     setMsg('Recherche…');
     try {
       const c = map.current.getCenter();
-      const box2 = `&viewbox=${c.lng - 2},${c.lat + 2},${c.lng + 2},${c.lat - 2}`;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr${box2}&q=${encodeURIComponent(text)}`);
-      const [hit] = res.ok ? await res.json() : [];
-      if (!hit) return setMsg('Lieu non trouvé : déplacez la carte vous-même jusqu’au lieu.');
-      map.current.setView([Number(hit.lat), Number(hit.lon)], 17);
-      setMsg('Vérifiez puis ajustez le repère si besoin.');
+      const vb = `&viewbox=${c.lng - 2},${c.lat + 2},${c.lng + 2},${c.lat - 2}`;
+      for (let n = words.length; n >= 1; n--) {
+        const part = words.slice(0, n).join(' ');
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr${vb}&q=${encodeURIComponent(part)}`);
+        const [hit] = res.ok ? await res.json() : [];
+        if (!map.current) return;
+        if (hit) {
+          map.current.setView([Number(hit.lat), Number(hit.lon)], n === words.length ? 17 : 15);
+          return setMsg(n === words.length ? 'Lieu trouvé : vérifiez, puis ajustez le repère si besoin.' : `« ${text} » introuvable tel quel : carte centrée sur « ${part} ». Déplacez la carte jusqu’au lieu exact.`);
+        }
+        if (n > 1) await new Promise((r) => setTimeout(r, 1100)); // 1 requête par seconde (règle OpenStreetMap)
+      }
+      setMsg('Lieu non trouvé : déplacez la carte vous-même jusqu’au lieu.');
     } catch {
       setMsg('Recherche indisponible : déplacez la carte vous-même.');
     }
@@ -67,7 +86,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
           className="flex min-w-0 flex-1 items-center gap-1"
           onSubmit={(e) => {
             e.preventDefault();
-            search();
+            search(q);
           }}
         >
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un lieu" className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800" />

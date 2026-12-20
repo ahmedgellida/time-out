@@ -38,7 +38,11 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
     if (!p) return false;
     const keep = v && !parseMapsShare(v) ? v : '';
     onChange({ location: p.name || keep || (p.coords ? `Position ${p.coords.replace(',', ', ')}` : 'Lieu Google Maps'), locationUrl: p.url });
-    if (!p.coords) setMsg('Lien court : Google ne donne pas la position exacte. Touchez « Placer sur la carte » pour poser le repère sur le lieu.');
+    if (!p.coords) {
+      // Lien court (#77) : la carte s'ouvre aussitôt pour poser le repère.
+      setMsg('Lien court : Google ne donne pas la position exacte. Placez le repère sur la carte.');
+      setPicking(true);
+    }
     else setMsg(p.name || keep ? 'Lieu Google Maps enregistré.' : 'Lien enregistré : vous pouvez renommer le lieu ci-dessus.');
     return true;
   };
