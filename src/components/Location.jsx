@@ -3,7 +3,7 @@ import { Car, ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIco
 import { Field, cx, inputCls } from './ui';
 import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
-import { geoAllowed, getLiveTravel, liveMinutes, liveMissing, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
+import { geoAllowed, getLiveTravel, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
 
 export { mapsUrl };
@@ -54,7 +54,10 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
       (p) => {
         setBusy(false);
         const c = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
-        onChange({ location: v && !parseMapsShare(v) ? v : 'Ma position', locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
+        const name = v && !parseMapsShare(v) ? v : 'Ma position';
+        onChange({ location: name, locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
+        // #74 : la position actuelle devient celle du lieu nommé ; à faire seulement sur place.
+        if (name !== 'Ma position') setMsg(`Votre position actuelle est enregistrée pour « ${name} ». Faites-le seulement quand vous êtes sur ce lieu ; sinon, choisissez-le dans Google Maps.`);
       },
       () => {
         setBusy(false);
@@ -223,12 +226,30 @@ export function TravelBadge({ item, className }) {
       </span>
     );
   }
+  const same = liveSameAs(item, l);
+  const warn = same ? (
+    <span className="travel-same inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-400" title={`Ce lieu est enregistré au même endroit que « ${same} ». Ouvrez la fiche et choisissez le bon lieu dans Google Maps.`}>
+      même endroit que « {same} » ?
+    </span>
+  ) : null;
+  if (m <= 2)
+    return (
+      <span className={cx('inline-flex flex-wrap items-center gap-x-2', className)}>
+        <span className="travel-here inline-flex items-center gap-1 whitespace-nowrap text-emerald-700 dark:text-emerald-400" title={`Vous êtes sur place (position vérifiée à ${hhmm(l.at)}).`}>
+          <MapPin className="h-3.5 w-3.5 shrink-0" /> Vous y êtes
+        </span>
+        {warn}
+      </span>
+    );
   return (
+    <span className={cx('inline-flex flex-wrap items-center gap-x-2', className)}>
     <span
-      className={cx('travel-badge inline-flex items-center gap-1 whitespace-nowrap text-sky-700 dark:text-sky-300', className)}
+      className="travel-badge inline-flex items-center gap-1 whitespace-nowrap text-sky-700 dark:text-sky-300"
       title={`Trajet en voiture depuis votre position (sans la circulation), calculé à ${hhmm(l.at)} ; recalculé toutes les 5 min`}
     >
       <Car className="h-3.5 w-3.5 shrink-0" /> {fmtMinutes(m)} d’ici
+    </span>
+    {warn}
     </span>
   );
 }

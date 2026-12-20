@@ -125,7 +125,7 @@ export function shiftedStart(task, nowMin, travel, { today = todayISO(), started
 
 // ── Temps de trajet en direct pour tous les lieux du plan (#71) ─────────────────────────────
 const placeKey = (location, url) => url || `n:${String(location || '').trim().toLowerCase()}`;
-let live = { here: null, at: 0, minutes: {}, missing: {}, status: 'idle' }; // minutes : clé du lieu → minutes (voiture)
+let live = { here: null, at: 0, minutes: {}, missing: {}, same: {}, status: 'idle' }; // minutes : clé du lieu → minutes (voiture)
 const subs = new Set();
 const setLive = (p) => {
   live = { ...live, ...p };
@@ -139,6 +139,24 @@ export function subscribeLiveTravel(f) {
 /** Minutes de trajet depuis la position actuelle vers le lieu d'un élément (null si inconnu). */
 /** Lieu introuvable sur la carte (nom trop vague) : il faut son lien Google Maps. */
 export const liveMissing = (item, l = live) => Boolean(item?.location && l.missing?.[placeKey(item.location, item.locationUrl)]);
+/** Autre lieu (nom différent) placé au même endroit, à ~100 m près (#74) : souvent « Ma position » touché ailleurs que sur place. */
+export const liveSameAs = (item, l = live) => (item?.location ? l.same?.[placeKey(item.location, item.locationUrl)] || null : null);
+/** Lieux de noms différents aux mêmes coordonnées (arrondies à 0,001°) : clé du lieu → nom de l'autre lieu. */
+export function samePlaces(dests) {
+  const by = new Map();
+  for (const d of dests) {
+    const k = d.c.split(',').map((x) => Number(x).toFixed(3)).join(',');
+    by.set(k, [...(by.get(k) || []), d]);
+  }
+  const out = {};
+  for (const group of by.values()) {
+    for (const d of group) {
+      const other = group.find((o) => o.name.trim().toLowerCase() !== d.name.trim().toLowerCase());
+      if (other) out[d.key] = other.name;
+    }
+  }
+  return out;
+}
 export const liveMinutes = (item, l = live) => (item?.location || item?.locationUrl ? l.minutes[placeKey(item.location, item.locationUrl)] ?? null : null);
 
 /** Éléments du plan dont on affiche le trajet : tâches à faire (aujourd'hui et à venir, ou sans date) et événements actifs. */
@@ -176,10 +194,10 @@ export async function refreshLiveTravel(state, ask = false) {
         lookups += 1;
         c = await placeCoords(p.location, p.url, here).catch(() => null);
       }
-      if (c) dests.push({ key, c });
+      if (c) dests.push({ key, c, name: p.location || '' });
       else missing[key] = true;
     }
-    if (!dests.length) return setLive({ here, at: Date.now(), minutes: {}, missing, status: 'ok' }), live;
+    if (!dests.length) return setLive({ here, at: Date.now(), minutes: {}, missing, same: {}, status: 'ok' }), live;
     const ll = (c) => c.split(',').map(Number).reverse().join(',');
     const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${[here, ...dests.map((d) => d.c)].map(ll).join(';')}?sources=0&annotations=duration`);
     if (!res.ok) throw new Error('Calcul d’itinéraire indisponible.');
@@ -190,7 +208,7 @@ export async function refreshLiveTravel(state, ask = false) {
       const s = row[i + 1];
       if (s != null) minutes[d.key] = Math.max(1, Math.round(s / 60));
     });
-    setLive({ here, at: Date.now(), minutes, missing, status: 'ok' });
+    setLive({ here, at: Date.now(), minutes, missing, same: samePlaces(dests), status: 'ok' });
   } catch {
     setLive({ status: 'error' });
   }
