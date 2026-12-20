@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Coffee, Pause, Play, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store/store';
 import { phaseMinutes, timerElapsed } from '../lib/calc';
@@ -32,6 +32,19 @@ export default function TimerWidget() {
   const [now, setNow] = useState(Date.now());
   const [collapsed, setCollapsed] = useState(false);
   const lastPhaseKey = useRef(null);
+  // Hauteur du chronomètre publiée en variable CSS (--timer-h) : le bouton « + » se place au-dessus (#85).
+  const ro = useRef(null);
+  const boxRef = useCallback((node) => {
+    ro.current?.disconnect();
+    const root = document.documentElement;
+    if (!node) return root.style.setProperty('--timer-h', '0px');
+    const put = () => root.style.setProperty('--timer-h', `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    put();
+    if (typeof ResizeObserver !== 'undefined') {
+      ro.current = new ResizeObserver(put);
+      ro.current.observe(node);
+    }
+  }, []);
 
   useEffect(() => {
     if (!t) return undefined;
@@ -73,7 +86,7 @@ export default function TimerWidget() {
   const recorded = idx.actualByTask[task.id] || 0;
 
   return (
-    <div className="fixed right-4 z-40 w-[calc(100%-2rem)] max-w-sm bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
+    <div ref={boxRef} className="fixed right-4 z-40 w-[calc(100%-2rem)] max-w-sm bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
       <div
         className={cx(
           'overflow-hidden rounded-2xl border shadow-2xl backdrop-blur',

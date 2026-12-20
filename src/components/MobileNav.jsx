@@ -46,7 +46,8 @@ export function Fab() {
   const { state } = useStore();
   const { route, openModal } = useUI();
   const [open, setOpen] = useState(false);
-  if (state.activeTimer) return null; // le chronomètre occupe déjà ce coin
+  // Chronomètre actif : le « + » reste disponible, placé au-dessus du chronomètre (#85).
+  const above = Boolean(state.activeTimer);
   const add = () => {
     if (route.view === 'goals') return openModal('goal');
     if (route.view === 'habits') return openModal('habit');
@@ -68,7 +69,7 @@ export function Fab() {
     <>
       {/* Téléphone */}
       {open && <button type="button" aria-label="Fermer le menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-zinc-900/30 backdrop-blur-[1px] lg:hidden" />}
-      <div className="fixed right-4 z-30 flex flex-col items-end gap-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:hidden">
+      <div className={cx('fixed right-4 z-30 flex flex-col items-end gap-3 lg:hidden', above ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom)+var(--timer-h,0px)+0.75rem)]' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]')}>
         {open &&
           menu.map(({ key, label: l, icon: Icon, run }) => (
             <button
@@ -92,7 +93,7 @@ export function Fab() {
         </button>
       </div>
       {/* Ordinateur */}
-      <div className="pointer-events-none fixed bottom-6 right-6 z-30 hidden flex-col-reverse gap-4 lg:flex">
+      <div className={cx('pointer-events-none fixed right-6 z-30 hidden flex-col-reverse gap-4 lg:flex', above ? 'bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--timer-h,0px)+1rem)]' : 'bottom-6')}>
         <button type="button" onClick={add} aria-label={label} title={label} className={btn}>
           <Plus className="h-6 w-6" />
         </button>
