@@ -3,7 +3,7 @@ import { Car, ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIco
 import { Field, cx, inputCls } from './ui';
 import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
-import { getLiveTravel, liveMinutes, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
+import { geoAllowed, getLiveTravel, liveMinutes, liveMissing, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
 
 export { mapsUrl };
@@ -215,7 +215,14 @@ const hhmm = (ms) => new Date(ms).toTimeString().slice(0, 5);
 export function TravelBadge({ item, className }) {
   const l = useLiveTravel();
   const m = liveMinutes(item, l);
-  if (m == null) return null;
+  if (m == null) {
+    if (!liveMissing(item, l)) return null;
+    return (
+      <span className={cx('travel-missing inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-400', className)} title="Ce nom de lieu est trop vague pour la carte : ouvrez la fiche, touchez « Choisir dans Google Maps » et collez le lien du lieu.">
+        <Car className="h-3.5 w-3.5 shrink-0" /> lieu à préciser
+      </span>
+    );
+  }
   return (
     <span
       className={cx('travel-badge inline-flex items-center gap-1 whitespace-nowrap text-sky-700 dark:text-sky-300', className)}
@@ -247,7 +254,7 @@ export function LiveTravelPrompt() {
     };
   }, []);
   const any = useMemo(() => travelTargets(state).length > 0, [state.tasks, state.habits]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (hidden || !any || perm !== 'prompt' || l.status === 'ok') return null;
+  if (hidden || !any || perm !== 'prompt' || l.status === 'ok' || geoAllowed()) return null;
   return (
     <div className="travel-prompt flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
       <Car className="h-4 w-4 shrink-0" />

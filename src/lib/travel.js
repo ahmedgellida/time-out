@@ -4,7 +4,7 @@
 import { minToTime, timeToMin, todayISO } from './dates';
 import { coordsOf, parseMapsShare } from './location';
 
-const GEO_KEY = 'stepstime-geo-cache';
+const GEO_KEY = 'stepstime-geo-cache2'; // v2 (#72) : recherches limitées autour de la position
 const read = () => {
   try {
     return JSON.parse(localStorage.getItem(GEO_KEY)) || {};
@@ -15,24 +15,35 @@ const read = () => {
 
 /** Position connue d'un lieu sans réseau (lien Google Maps complet, coordonnées, cache) : « lat,lng » ou null. */
 export function knownCoords(location, url) {
-  return (url && parseMapsShare(url)?.coords) || coordsOf(location) || read()[String(location || '').trim().toLowerCase()] || null;
+  const cached = read()[String(location || '').trim().toLowerCase()];
+  return (url && parseMapsShare(url)?.coords) || coordsOf(location) || (cached && !cached.startsWith('!') ? cached : null);
 }
 
+/** Noms qui désignent un lieu personnel : introuvables sur une carte, il faut leur lien Google Maps. */
+const VAGUE = /^(ma |la |le |mon )?(maison|domicile|chez moi|home|bureau|travail|boulot|école|ecole|parents|famille)$/i;
+
 /** Position d'un lieu (géocodage OpenStreetMap si besoin, mis en cache sur l'appareil). */
-export async function placeCoords(location, url) {
+export async function placeCoords(location, url, near = null) {
   const known = knownCoords(location, url);
   if (known) return known;
   const name = String(location || '').trim();
-  if (!name || name === 'Lieu Google Maps') return null;
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&q=${encodeURIComponent(name)}`);
+  if (!name || name === 'Lieu Google Maps' || VAGUE.test(name)) return null;
+  const key = name.toLowerCase();
+  const cache = read();
+  // Lieu non trouvé récemment : pas de nouvelle recherche pendant 24 h.
+  if (cache[key]?.startsWith('!') && Date.now() - Number(cache[key].slice(1)) < 86400000) return null;
+  // Recherche limitée à ~200 km autour de la position (#72) : « Maison » ne doit pas tomber sur un homonyme lointain.
+  let box = '';
+  if (near) {
+    const [lat, lng] = near.split(',').map(Number);
+    box = `&viewbox=${lng - 2},${lat + 2},${lng + 2},${lat - 2}&bounded=1`;
+  }
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr${box}&q=${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error('Recherche du lieu indisponible.');
   const [hit] = await res.json();
-  if (!hit) return null;
-  const c = `${Number(hit.lat).toFixed(5)},${Number(hit.lon).toFixed(5)}`;
-  const cache = read();
-  cache[name.toLowerCase()] = c;
+  cache[key] = hit ? `${Number(hit.lat).toFixed(5)},${Number(hit.lon).toFixed(5)}` : `!${Date.now()}`;
   localStorage.setItem(GEO_KEY, JSON.stringify(cache));
-  return c;
+  return hit ? cache[key] : null;
 }
 
 /** Minutes arrondies aux 5 min supérieures (au moins 5). */
@@ -56,21 +67,32 @@ export async function routeMinutes(from, to) {
   return min;
 }
 
+const GEO_OK = 'stepstime-geo-ok';
+/** La position a déjà été obtenue sur cet appareil (accord donné). */
+export const geoAllowed = () => localStorage.getItem(GEO_OK) === '1';
+
 /** Position actuelle « lat,lng ». ask = false : seulement si l'autorisation est déjà accordée (aucune demande). */
 export async function currentPosition(ask = true) {
   if (!navigator.geolocation) throw new Error('Position non disponible sur cet appareil.');
   if (!ask) {
     try {
       const p = await navigator.permissions?.query({ name: 'geolocation' });
-      if (p && p.state !== 'granted') return null;
+      // iPhone (application installée) : l'état peut rester « prompt » après un accord ; on se fie alors au dernier succès (#72).
+      if (p && (p.state === 'denied' || (p.state === 'prompt' && !geoAllowed()))) return null;
     } catch {
       /* navigateur sans l'API des autorisations : on tente */
     }
   }
   return new Promise((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve(`${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`),
-      () => (ask ? reject(new Error('Position refusée ou introuvable.')) : resolve(null)),
+      (p) => {
+        localStorage.setItem(GEO_OK, '1');
+        resolve(`${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`);
+      },
+      (e) => {
+        if (e?.code === 1) localStorage.removeItem(GEO_OK); // refusée
+        return ask ? reject(new Error('Position refusée ou introuvable.')) : resolve(null);
+      },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 }
     )
   );
@@ -80,7 +102,7 @@ export async function currentPosition(ask = true) {
 export async function travelFromHere(location, url, ask = true) {
   const here = await currentPosition(ask);
   if (!here) return null;
-  const dest = await placeCoords(location, url);
+  const dest = await placeCoords(location, url, here);
   if (!dest) throw new Error('Lieu introuvable sur la carte : collez un lien Google Maps du lieu.');
   return routeMinutes(here, dest);
 }
@@ -103,7 +125,7 @@ export function shiftedStart(task, nowMin, travel, { today = todayISO(), started
 
 // ── Temps de trajet en direct pour tous les lieux du plan (#71) ─────────────────────────────
 const placeKey = (location, url) => url || `n:${String(location || '').trim().toLowerCase()}`;
-let live = { here: null, at: 0, minutes: {}, status: 'idle' }; // minutes : clé du lieu → minutes (voiture)
+let live = { here: null, at: 0, minutes: {}, missing: {}, status: 'idle' }; // minutes : clé du lieu → minutes (voiture)
 const subs = new Set();
 const setLive = (p) => {
   live = { ...live, ...p };
@@ -115,6 +137,8 @@ export function subscribeLiveTravel(f) {
   return () => subs.delete(f);
 }
 /** Minutes de trajet depuis la position actuelle vers le lieu d'un élément (null si inconnu). */
+/** Lieu introuvable sur la carte (nom trop vague) : il faut son lien Google Maps. */
+export const liveMissing = (item, l = live) => Boolean(item?.location && l.missing?.[placeKey(item.location, item.locationUrl)]);
 export const liveMinutes = (item, l = live) => (item?.location || item?.locationUrl ? l.minutes[placeKey(item.location, item.locationUrl)] ?? null : null);
 
 /** Éléments du plan dont on affiche le trajet : tâches à faire (aujourd'hui et à venir, ou sans date) et événements actifs. */
@@ -143,17 +167,19 @@ export async function refreshLiveTravel(state, ask = false) {
     const here = await currentPosition(ask);
     if (!here) return setLive({ status: 'off' }), live;
     const dests = [];
+    const missing = {};
     let lookups = 0;
     for (const [key, p] of places) {
       let c = knownCoords(p.location, p.url);
       if (!c && lookups < 3) {
         if (lookups) await sleep(1100);
         lookups += 1;
-        c = await placeCoords(p.location, p.url).catch(() => null);
+        c = await placeCoords(p.location, p.url, here).catch(() => null);
       }
       if (c) dests.push({ key, c });
+      else missing[key] = true;
     }
-    if (!dests.length) return setLive({ here, at: Date.now(), status: 'ok' }), live;
+    if (!dests.length) return setLive({ here, at: Date.now(), minutes: {}, missing, status: 'ok' }), live;
     const ll = (c) => c.split(',').map(Number).reverse().join(',');
     const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${[here, ...dests.map((d) => d.c)].map(ll).join(';')}?sources=0&annotations=duration`);
     if (!res.ok) throw new Error('Calcul d’itinéraire indisponible.');
@@ -164,7 +190,7 @@ export async function refreshLiveTravel(state, ask = false) {
       const s = row[i + 1];
       if (s != null) minutes[d.key] = Math.max(1, Math.round(s / 60));
     });
-    setLive({ here, at: Date.now(), minutes, status: 'ok' });
+    setLive({ here, at: Date.now(), minutes, missing, status: 'ok' });
   } catch {
     setLive({ status: 'error' });
   }
