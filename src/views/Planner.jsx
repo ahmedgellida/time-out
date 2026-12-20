@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, Calendar
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
-import { commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
+import { commitmentRangeLabel, commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
 import { anchorDayLoad, anchorOf, anchorPeriod, fillAllowed, fillAnchor, fillAnchorDays, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
@@ -859,7 +859,7 @@ function WeekFill({ days }) {
   const T = todayISO();
   const left = days.filter((d) => d >= T);
   const items = [
-    ...(state.commitments || []).filter((c) => fillAllowed(c, 'commitment')).map((c) => ({ v: `commitment:${c.id}`, kind: 'commitment', id: c.id, title: c.title, label: `${c.title} (${c.start}–${c.end})` })),
+    ...(state.commitments || []).filter((c) => fillAllowed(c, 'commitment')).map((c) => ({ v: `commitment:${c.id}`, kind: 'commitment', id: c.id, title: c.title, label: `${c.title} (${commitmentRangeLabel(c)})` })),
     ...(state.habits || []).filter((h) => !h.archived && fillAllowed(h, 'habit')).map((h) => ({ v: `habit:${h.id}`, kind: 'habit', id: h.id, title: h.title, label: `${h.title} (événement)` })),
   ];
   const unscheduled = (state.tasks || []).filter((t) => !t.date && t.status !== 'done' && keep(t)).length;

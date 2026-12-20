@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
-import { commitmentWeeklyMinutes } from '../lib/capacity';
+import { commitmentWeeklyMinutes, hasDayHours } from '../lib/capacity';
 import { fmtMinutes, timeToMin } from '../lib/dates';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 import { Crosshair, MapPin, Plus, X } from 'lucide-react';
@@ -29,17 +29,29 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
   const toggleDay = (d) =>
     setForm((f) => ({ ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort() }));
   const overnight = form.start && form.end && timeToMin(form.end) <= timeToMin(form.start);
+  // Horaires selon les jours (#87) : form.hours[jour] = { start, end } ; perDay affiche une ligne par jour choisi.
+  const [perDay, setPerDay] = useState(() => hasDayHours(commitment));
+  const dayHours = (d) => ({ start: form.hours?.[d]?.start || form.start, end: form.hours?.[d]?.end || form.end });
+  const setDayHour = (d, k, v) => setForm((f) => ({ ...f, hours: { ...(f.hours || {}), [d]: { ...dayHours(d), [k]: v } } }));
 
   const submit = (e) => {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le libellé est obligatoire.');
     if (!form.days.length) return setError('Sélectionnez au moins un jour.');
     if (form.start === form.end) return setError("L'heure de fin doit différer de l'heure de début.");
+    const hours = {};
+    if (perDay) {
+      for (const d of form.days) {
+        const h = dayHours(d);
+        if (!h.start || !h.end || h.start === h.end) return setError(`${WEEKDAYS[d]} : l'heure de fin doit différer de l'heure de début.`);
+        if (h.start !== form.start || h.end !== form.end) hours[d] = h;
+      }
+    }
     // Lieux (#80) : un lieu sans nom mais placé sur la carte reçoit un nom par défaut ; les lignes vides sont retirées.
     const kept = places.filter((p) => String(p.name || '').trim() || p.url).map((p, i) => ({ ...p, name: String(p.name || '').trim() || `Lieu ${i + 1}` }));
     const names = kept.map((p) => p.name.toLowerCase());
     if (new Set(names).size !== names.length) return setError('Deux lieux portent le même nom : renommez-en un.');
-    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end, fill: form.type !== 'sleep' && form.fill !== false, skipHolidays: Boolean(form.skipHolidays), places: kept };
+    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end, fill: form.type !== 'sleep' && form.fill !== false, skipHolidays: Boolean(form.skipHolidays), hours, places: kept };
     if (editing) {
       actions.updateCommitment(commitment.id, data);
       // Lieu renommé ou replacé : les tâches de l'activité qui l'utilisent suivent.
@@ -83,10 +95,10 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
               ))}
             </select>
           </Field>
-          <Field label="Début">
+          <Field label={perDay ? 'Début (par défaut)' : 'Début'}>
             <input type="time" required className={inputCls} value={form.start} onChange={set('start')} />
           </Field>
-          <Field label="Fin" hint={overnight ? 'Se termine le lendemain' : undefined}>
+          <Field label={perDay ? 'Fin (par défaut)' : 'Fin'} hint={overnight ? 'Se termine le lendemain' : undefined}>
             <input type="time" required className={inputCls} value={form.end} onChange={set('end')} />
           </Field>
         </div>
@@ -117,9 +129,34 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
             ))}
           </div>
         </div>
+        <div className="day-hours space-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" className="per-day accent-indigo-600" checked={perDay} onChange={(e) => setPerDay(e.target.checked)} />
+            <span className="font-medium">Horaires différents selon les jours</span>
+          </label>
+          {perDay && (
+            <div className="space-y-1.5 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
+              {form.days.length === 0 && <p className="text-xs text-zinc-500">Choisissez d’abord les jours.</p>}
+              {[...form.days].sort((a, b) => a - b).map((d) => {
+                const h = dayHours(d);
+                const changed = h.start !== form.start || h.end !== form.end;
+                return (
+                  <div key={d} className="day-hour-row flex items-center gap-2">
+                    <span className={cx('w-10 shrink-0 text-xs font-medium', changed ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-600 dark:text-zinc-400')}>{WEEKDAYS[d]}</span>
+                    <input type="time" aria-label={`${WEEKDAYS[d]} début`} className={cx(inputCls, 'day-start text-base sm:text-sm')} value={h.start} onChange={(e) => setDayHour(d, 'start', e.target.value)} />
+                    <span className="text-zinc-400">–</span>
+                    <input type="time" aria-label={`${WEEKDAYS[d]} fin`} className={cx(inputCls, 'day-end text-base sm:text-sm')} value={h.end} onChange={(e) => setDayHour(d, 'end', e.target.value)} />
+                    {timeToMin(h.end) <= timeToMin(h.start) && <span className="shrink-0 text-[11px] text-zinc-500">+1 j</span>}
+                  </div>
+                );
+              })}
+              <p className="text-xs text-zinc-500">Les jours non modifiés gardent l’horaire par défaut ci-dessus.</p>
+            </div>
+          )}
+        </div>
         {form.days.length > 0 && form.start !== form.end && (
           <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
-            Soit <span className="font-semibold">{fmtMinutes(commitmentWeeklyMinutes(form))}</span> par semaine.
+            Soit <span className="font-semibold">{fmtMinutes(commitmentWeeklyMinutes({ ...form, hours: perDay ? form.hours : {} }))}</span> par semaine.
           </p>
         )}
         <label className="skip-holidays flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">

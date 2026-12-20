@@ -3,7 +3,7 @@ import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus,
 import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
-import { commitmentIntervals, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
+import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
@@ -382,8 +382,7 @@ export default function Capacity() {
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                       <Badge className={COMMITMENT_TYPES[c.type]?.badge}>{COMMITMENT_TYPES[c.type]?.label}</Badge>
                       <span className="tabular-nums">
-                        {c.start} – {c.end}
-                        {timeToMin(c.end) <= timeToMin(c.start) && ' (+1 j)'}
+                        {commitmentRangeLabel(c, ' – ')}
                       </span>
                     </div>
                     {used > 0 && (

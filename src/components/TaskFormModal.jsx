@@ -7,6 +7,7 @@ import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dat
 import { uid } from '../store/store';
 import { frequencyLabel, timeLabel } from '../lib/habits';
 import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
+import { commitmentRangeLabel } from '../lib/capacity';
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
 import { LocationField } from './Location';
@@ -227,7 +228,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               <select aria-label="Activité obligatoire" className={cx(inputCls, 'mt-2')} value={form.commitmentId || ''} onChange={set('commitmentId')}>
                 <option value="">— Choisir une activité obligatoire —</option>
                 {commitments.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title} — {c.start}–{c.end}</option>
+                  <option key={c.id} value={c.id}>{c.title} — {commitmentRangeLabel(c)}</option>
                 ))}
               </select>
             )}

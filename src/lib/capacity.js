@@ -29,18 +29,39 @@ export function mergeIntervals(list) {
  */
 export function commitmentIntervals(commitments, weekday) {
   const res = [];
+  const prev = (weekday + 6) % 7;
   for (const c of commitments) {
-    const s = timeToMin(c.start);
-    const e = timeToMin(c.end);
-    if (e > s) {
-      if (c.days.includes(weekday)) res.push([s, e, c]);
-    } else {
-      if (c.days.includes(weekday)) res.push([s, 1440, c]);
-      if (c.days.includes((weekday + 6) % 7) && e > 0) res.push([0, e, c]);
+    if (c.days.includes(weekday)) {
+      const d = onWeekday(c, weekday);
+      const s = timeToMin(d.start);
+      const e = timeToMin(d.end);
+      res.push([s, e > s ? e : 1440, d]);
+    }
+    if (c.days.includes(prev)) {
+      const d = onWeekday(c, prev);
+      const s = timeToMin(d.start);
+      const e = timeToMin(d.end);
+      if (e <= s && e > 0) res.push([0, e, d]); // fin, ce jour-ci, de l'activité commencée la veille
     }
   }
   return res;
 }
+
+/** Horaire propre à un jour (#87) : c.hours[jour] = { start, end } remplace l'horaire général ce jour-là. */
+export const slotOf = (c, weekday) => {
+  const h = c?.hours?.[weekday];
+  return h?.start && h?.end && h.start !== h.end ? h : c;
+};
+/** L'activité avec l'horaire du jour de semaine `weekday`. */
+export const onWeekday = (c, weekday) => {
+  const h = slotOf(c, weekday);
+  return h === c ? c : { ...c, start: h.start, end: h.end };
+};
+/** L'activité a-t-elle des horaires différents selon les jours (parmi ses jours) ? */
+export const hasDayHours = (c) => (c?.days || []).some((d) => slotOf(c, d) !== c);
+/** « 09:00–17:00 », ou « horaires selon les jours ». */
+export const commitmentRangeLabel = (c, sep = '–') =>
+  hasDayHours(c) ? 'horaires selon les jours' : `${c.start}${sep}${c.end}${timeToMin(c.end) <= timeToMin(c.start) ? ' (+1 j)' : ''}`;
 
 export const busyIntervals = (commitments, weekday) =>
   mergeIntervals(commitmentIntervals(commitments, weekday).map(([a, b]) => [a, b]));
@@ -69,10 +90,12 @@ export function freeSlots(commitments, weekday, settings, extraBusy = []) {
 
 /** Durée hebdomadaire (minutes) d'une activité. */
 export function commitmentWeeklyMinutes(c) {
-  const s = timeToMin(c.start);
-  const e = timeToMin(c.end);
-  const perDay = e > s ? e - s : 1440 - s + e;
-  return perDay * c.days.length;
+  return (c.days || []).reduce((sum, d) => {
+    const h = slotOf(c, d);
+    const s = timeToMin(h.start);
+    const e = timeToMin(h.end);
+    return sum + (e > s ? e - s : 1440 - s + e);
+  }, 0);
 }
 
 /** Intervalles bloqués par les prières à une date (format [début, fin]). */
@@ -211,6 +234,7 @@ export function commitmentsForDay(commitments = [], date, settings, sel = 'all')
   const keep = Array.isArray(sel) ? new Set(sel) : null;
   return commitmentsOn(commitments, date, settings)
     .filter((c) => c.days?.includes(wd) && (!keep || keep.has(c.id)) && c.start && c.end)
+    .map((c) => onWeekday(c, wd))
     .map((c) => {
       const s = timeToMin(c.start);
       let e = timeToMin(c.end);

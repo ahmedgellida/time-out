@@ -132,9 +132,9 @@ function ramadanCommitments(commitments, iso, settings, cache = true) {
   if (hit && hit.cfg === cfg) return hit.out;
   const out = commitments.map((c) =>
     work && c.type === 'work' && timeToMin(c.end) > timeToMin(c.start)
-      ? { ...c, start: cfg.workStart, end: cfg.workEnd, title: `${c.title} (horaire Ramadan)` }
+      ? { ...c, start: cfg.workStart, end: cfg.workEnd, hours: undefined, title: `${c.title} (horaire Ramadan)` }
       : sleep && c.type === 'sleep'
-        ? { ...c, start: cfg.sleepStart, end: cfg.sleepEnd, title: `${c.title} (horaire Ramadan)` }
+        ? { ...c, start: cfg.sleepStart, end: cfg.sleepEnd, hours: undefined, title: `${c.title} (horaire Ramadan)` }
         : c
   );
   workCache.set(commitments, { cfg, out });

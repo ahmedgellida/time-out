@@ -3,7 +3,7 @@
 import { addDays, fmtDate, minToTime, timeToMin, todayISO } from './dates';
 import { atDate, isScheduled } from './habits';
 import { commitmentsOn } from './ramadan';
-import { weekdayOf } from './capacity';
+import { onWeekday, weekdayOf } from './capacity';
 
 export const ANCHORS = {
   '': 'Aucun',
@@ -28,9 +28,10 @@ function habitWindow(h, date) {
 
 /** Créneau d'une activité obligatoire à une date (jour où elle commence), ou { off }. */
 function commitmentWindow(c, date, settings) {
-  const cc = commitmentsOn([c], date, settings)[0];
-  if (!cc) return { off: true }; // suspendue ce jour férié
-  if (!cc.days?.includes(weekdayOf(date))) return { off: true };
+  const c0 = commitmentsOn([c], date, settings)[0];
+  if (!c0) return { off: true }; // suspendue ce jour férié
+  if (!c0.days?.includes(weekdayOf(date))) return { off: true };
+  const cc = onWeekday(c0, weekdayOf(date));
   const a = timeToMin(cc.start);
   let b = timeToMin(cc.end);
   if (b <= a) b += 1440;
