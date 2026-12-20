@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useStore } from '../store/store';
 import { timeToMin, todayISO } from '../lib/dates';
 import { habitsForDay } from '../lib/habits';
-import { shiftedStart, travelFromHere } from '../lib/travel';
+import { liveMinutes, refreshLiveTravel, roundUp5, shiftedStart, travelTargets } from '../lib/travel';
 import { showToast } from './Toast';
 
 const EVERY = 5 * 60000;
@@ -29,15 +29,18 @@ export default function TravelWatcher() {
       const { state: s, idx: x } = ref.current;
       const T = todayISO();
       const n = nowMin();
-      const soon = (time) => time && timeToMin(time) - n <= 180 && n - timeToMin(time) <= 60;
-      const tasks = s.tasks.filter((t) => t.date === T && t.travelAuto && t.location && soon(t.startTime) && t.status !== 'done' && t.status !== 'postponed');
-      const habits = habitsForDay(s, T).filter((h) => h.travelAuto && h.location && soon(h.time));
-      if (!tasks.length && !habits.length) return;
       busy.current = true;
       try {
+        // Trajets en direct vers tous les lieux du plan (#71), puis éléments en « trajet calculé » (#70).
+        const l = await refreshLiveTravel(s, false);
+        if (l.status !== 'ok') return;
+        const soon = (time) => time && timeToMin(time) - n <= 180 && n - timeToMin(time) <= 60;
+        const tasks = s.tasks.filter((t) => t.date === T && t.travelAuto && t.location && soon(t.startTime) && t.status !== 'done' && t.status !== 'postponed');
+        const habits = habitsForDay(s, T).filter((h) => h.travelAuto && h.location && soon(h.time));
         for (const t of tasks) {
-          const m = await travelFromHere(t.location, t.locationUrl, false).catch(() => null);
-          if (!m) continue;
+          const lm = liveMinutes(t, l);
+          if (!lm) continue;
+          const m = roundUp5(lm);
           const started = s.activeTimer?.taskId === t.id || (x.actualByTask?.[t.id] || 0) > 0;
           const next = shiftedStart(t, nowMin(), m, { today: T, started });
           const patch = {};
@@ -50,14 +53,16 @@ export default function TravelWatcher() {
             showToast(`« ${t.title} » repoussée à ${next} : ${m} min de trajet depuis votre position (début prévu ${prev.startTime}).`, () => actions.updateTask(t.id, { ...prev, noAutoShift: T }), 10000);
         }
         for (const h of habits) {
-          const m = await travelFromHere(h.location, h.locationUrl, false).catch(() => null);
+          const lm = liveMinutes(h, l);
+          const m = lm && roundUp5(lm);
           if (m && Math.abs(m - (Number(h.travelMinutes) || 0)) >= 5) actions.updateHabit(h.id, { travelMinutes: m });
         }
       } finally {
         busy.current = false;
       }
     };
-    const first = setTimeout(run, 4000);
+    const first = setTimeout(run, 2500);
+    window.addEventListener('stepstime-travel-refresh', run);
     const i = setInterval(run, EVERY);
     const vis = () => document.visibilityState === 'visible' && run();
     document.addEventListener('visibilitychange', vis);
@@ -65,7 +70,18 @@ export default function TravelWatcher() {
       clearTimeout(first);
       clearInterval(i);
       document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('stepstime-travel-refresh', run);
     };
   }, [actions]);
+  // Nouveau lieu ou lieu modifié : recalcul peu après (#71).
+  const places = travelTargets(state)
+    .map((x) => x.locationUrl || x.location)
+    .sort()
+    .join('|');
+  useEffect(() => {
+    if (!places) return undefined;
+    const tm = setTimeout(() => window.dispatchEvent(new Event('stepstime-travel-refresh')), 1500);
+    return () => clearTimeout(tm);
+  }, [places]);
   return null;
 }

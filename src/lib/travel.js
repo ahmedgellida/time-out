@@ -100,3 +100,73 @@ export function shiftedStart(task, nowMin, travel, { today = todayISO(), started
   const next = Math.ceil(arrival / 5) * 5;
   return next < 1440 ? minToTime(next) : null;
 }
+
+// ── Temps de trajet en direct pour tous les lieux du plan (#71) ─────────────────────────────
+const placeKey = (location, url) => url || `n:${String(location || '').trim().toLowerCase()}`;
+let live = { here: null, at: 0, minutes: {}, status: 'idle' }; // minutes : clé du lieu → minutes (voiture)
+const subs = new Set();
+const setLive = (p) => {
+  live = { ...live, ...p };
+  subs.forEach((f) => f(live));
+};
+export const getLiveTravel = () => live;
+export function subscribeLiveTravel(f) {
+  subs.add(f);
+  return () => subs.delete(f);
+}
+/** Minutes de trajet depuis la position actuelle vers le lieu d'un élément (null si inconnu). */
+export const liveMinutes = (item, l = live) => (item?.location || item?.locationUrl ? l.minutes[placeKey(item.location, item.locationUrl)] ?? null : null);
+
+/** Éléments du plan dont on affiche le trajet : tâches à faire (aujourd'hui et à venir, ou sans date) et événements actifs. */
+export function travelTargets(state, today = todayISO()) {
+  const out = [];
+  for (const t of state.tasks || []) {
+    if (!t.location || t.status === 'done' || t.status === 'postponed' || (t.date && t.date < today)) continue;
+    out.push(t);
+  }
+  for (const h of state.habits || []) if (h.location && !h.archived) out.push(h);
+  return out;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Recalcule les trajets depuis la position actuelle vers tous les lieux du plan : une seule requête d'itinéraires
+ * (OSRM « table ») ; les lieux sans position connue sont cherchés (OpenStreetMap, au plus 3 par passage, 1 par seconde).
+ * ask = false : rien si la position n'est pas déjà autorisée.
+ */
+export async function refreshLiveTravel(state, ask = false) {
+  const places = new Map();
+  for (const x of travelTargets(state)) places.set(placeKey(x.location, x.locationUrl), { location: x.location, url: x.locationUrl });
+  if (!places.size) return live;
+  setLive({ status: 'busy' });
+  try {
+    const here = await currentPosition(ask);
+    if (!here) return setLive({ status: 'off' }), live;
+    const dests = [];
+    let lookups = 0;
+    for (const [key, p] of places) {
+      let c = knownCoords(p.location, p.url);
+      if (!c && lookups < 3) {
+        if (lookups) await sleep(1100);
+        lookups += 1;
+        c = await placeCoords(p.location, p.url).catch(() => null);
+      }
+      if (c) dests.push({ key, c });
+    }
+    if (!dests.length) return setLive({ here, at: Date.now(), status: 'ok' }), live;
+    const ll = (c) => c.split(',').map(Number).reverse().join(',');
+    const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${[here, ...dests.map((d) => d.c)].map(ll).join(';')}?sources=0&annotations=duration`);
+    if (!res.ok) throw new Error('Calcul d’itinéraire indisponible.');
+    const j = await res.json();
+    const row = j.durations?.[0] || [];
+    const minutes = {};
+    dests.forEach((d, i) => {
+      const s = row[i + 1];
+      if (s != null) minutes[d.key] = Math.max(1, Math.round(s / 60));
+    });
+    setLive({ here, at: Date.now(), minutes, status: 'ok' });
+  } catch {
+    setLive({ status: 'error' });
+  }
+  return live;
+}

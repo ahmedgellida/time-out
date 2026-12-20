@@ -11,7 +11,7 @@ import { AccountChip, displayName } from '../components/Account';
 import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
 import Planner from './Planner';
-import { LocationLink } from '../components/Location';
+import { LiveTravelPrompt, LocationLink, TravelBadge } from '../components/Location';
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
 const nowMinutes = () => {
@@ -119,6 +119,7 @@ export default function Today() {
       )}
 
       {/* Planning : jour, semaine, mois, année (ancienne page Planning) */}
+      <LiveTravelPrompt />
       <section id="planning" className="scroll-mt-4">
         <Planner embedded />
       </section>
@@ -178,6 +179,7 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
             {spent > 0 && ` · ${fmtMinutes(spent)} faites`}
           </span>
           <LocationLink location={t.location} url={t.locationUrl} className="max-w-full" />
+          {t.location && <TravelBadge item={t} />}
         </div>
         <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
           {!running && (

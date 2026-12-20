@@ -18,6 +18,8 @@ import { CheckButton } from '../components/HabitCheck';
 import SwipeRow from '../components/SwipeRow';
 import { postponeWithUndo, toggleDoneWithUndo } from '../components/Toast';
 import { prayerIntervals } from '../lib/prayer';
+import { useLiveTravel } from '../components/Location';
+import { liveMinutes } from '../lib/travel';
 
 const VIEW_CHOICES = [
   { v: 'today', l: 'Aujourd’hui' },
@@ -451,6 +453,7 @@ function DayHabits({ date }) {
   const { keep } = useFilter();
   const sel = useContext(HabitCtx);
   const T = todayISO();
+  const lt = useLiveTravel();
   if (!sel) return null;
   const list = dayHabits(state, date, { today: T, keep }).filter((x) => sel === 'all' || x.habit.id === sel);
   if (!list.length) return null;
@@ -487,7 +490,7 @@ function DayHabits({ date }) {
                   {eventEmoji(h, state.settings.religion)} {h.title}
                 </div>
                 <div className="truncate text-[11px] text-zinc-500">
-                  {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, h.location ? `📍 ${h.location}` : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
+                  {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, h.location ? `📍 ${h.location}` : null, liveMinutes(h, lt) != null ? `🚗 ${fmtMinutes(liveMinutes(h, lt))} d’ici` : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
                 </div>
               </button>
               {badge && <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', badge[1])}>{badge[0]}</span>}

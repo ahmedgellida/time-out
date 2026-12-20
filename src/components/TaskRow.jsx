@@ -13,7 +13,7 @@ import { touchDragProps } from '../lib/touchDrag';
 import SwipeRow from './SwipeRow';
 import { postponeWithUndo, toggleDoneWithUndo } from './Toast';
 import { SharedBadge } from './Share';
-import { LocationLink } from './Location';
+import { LocationLink, TravelBadge } from './Location';
 
 /**
  * hideDate : la date est déjà donnée par la vue (Planning, vue Jour).
@@ -143,6 +143,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false, hid
             </span>
           )}
           {task.location && <LocationLink location={task.location} url={task.locationUrl} className="max-w-[14rem]" />}
+          {task.location && task.status !== 'done' && <TravelBadge item={task} />}
           {habit && (
             <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Événement">
               <Repeat className="h-3.5 w-3.5 shrink-0" />
