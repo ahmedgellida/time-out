@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, MapPin, Search, X } from 'lucide-react';
-import { geoAllowed, getLiveTravel } from '../lib/travel';
+import { VAGUE, geoAllowed, getLiveTravel } from '../lib/travel';
 import { coordsOf } from '../lib/location';
 
 const DEFAULT = [33.5731, -7.5898]; // Casablanca, si aucune position n'est connue
@@ -37,7 +37,8 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
         { timeout: 8000, maximumAge: 120000 }
       );
     });
-    near.then(() => map.current === m && name.trim() && search(name));
+    // Noms personnels (« Bureau », « Maison ») : introuvables sur une carte, pas de recherche automatique.
+    near.then(() => map.current === m && name.trim() && !VAGUE.test(name.trim()) && search(name));
     return () => m.remove();
   }, [start]);
 
@@ -54,7 +55,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
     setMsg('Recherche…');
     try {
       const c = map.current.getCenter();
-      const vb = `&viewbox=${c.lng - 2},${c.lat + 2},${c.lng + 2},${c.lat - 2}`;
+      const vb = `&viewbox=${c.lng - 2},${c.lat + 2},${c.lng + 2},${c.lat - 2}&bounded=1`; // ~200 km autour du centre de la carte
       for (let n = words.length; n >= 1; n--) {
         const part = words.slice(0, n).join(' ');
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr${vb}&q=${encodeURIComponent(part)}`);

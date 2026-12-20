@@ -13,10 +13,13 @@ export { mapsUrl };
  * Champ « Lieu » des fiches tâche et événement (#64, #65) : le lieu se choisit dans Google Maps
  * (bouton « Placer sur la carte » ; collage d'un lien ou de coordonnées dans le champ) ; mini-carte du lieu.
  * onChange({ location, locationUrl }).
+ * suggested = { label, places: [{ location, locationUrl }] } : lieux proposés en premier (lieux d'une activité obligatoire, #80).
  */
-export function LocationField({ value, url, travel = 0, travelAuto = false, start = '', onChange }) {
+export function LocationField({ value, url, travel = 0, travelAuto = false, start = '', onChange, suggested = null }) {
   const [msg, setMsg] = useState('');
   const [picking, setPicking] = useState(false);
+  // Nom du lieu choisi parmi les propositions : taper un autre nom ensuite = autre lieu, sans la position du premier (#80).
+  const [chosen, setChosen] = useState(null);
   // Lien court (maps.app.goo.gl) : la position n'est pas dans le lien et ne peut pas être lue (#76).
   const short = Boolean(url && !parseMapsShare(url)?.coords);
   const [calc, setCalc] = useState({ busy: false, err: '' });
@@ -24,7 +27,8 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
   const { state } = useStore();
   // Lieux déjà utilisés (#66) : proposés quand le champ est vide, filtrés pendant la frappe.
   const typing = v && !url;
-  const places = useMemo(() => (url ? [] : knownPlaces(state, typing ? v : '', 6)), [state.tasks, state.habits, v, url]); // eslint-disable-line react-hooks/exhaustive-deps
+  const known = useMemo(() => (url ? [] : knownPlaces(state, typing ? v : '', 6)), [state.tasks, state.habits, v, url]); // eslint-disable-line react-hooks/exhaustive-deps
+  const places = known.filter((p) => !(suggested?.places || []).some((x) => x.location.toLowerCase() === p.location.toLowerCase()));
   // Mini-carte : mise à jour après une courte pause dans la frappe.
   const [shown, setShown] = useState(() => embedUrl(v, url));
   useEffect(() => {
@@ -71,7 +75,10 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
               if (applyCoords(text) || apply(text)) e.preventDefault();
             }}
             onChange={(e) => {
-              if (!apply(e.target.value)) onChange({ location: e.target.value, locationUrl: e.target.value.trim() ? url || null : null });
+              if (apply(e.target.value)) return;
+              const keepUrl = e.target.value.trim() && !(chosen && e.target.value.trim().toLowerCase() !== chosen.toLowerCase());
+              if (!keepUrl) setChosen(null);
+              onChange({ location: e.target.value, locationUrl: keepUrl ? url || null : null });
             }}
           />
           {(v || url) && (
@@ -80,6 +87,33 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
             </button>
           )}
         </div>
+        {suggested?.places?.length > 0 && (
+          <div className="suggested-places flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+              <MapPin className="h-3 w-3" /> {suggested.label}
+            </span>
+            {suggested.places.map((p) => {
+              const on = v.trim().toLowerCase() === p.location.toLowerCase();
+              return (
+                <button
+                  key={p.location}
+                  type="button"
+                  onClick={() => {
+                    onChange({ location: p.location, locationUrl: p.locationUrl });
+                    setChosen(p.location);
+                    setMsg(p.locationUrl ? '' : 'Ce lieu n’a pas encore de position : touchez « Placer sur la carte ».');
+                  }}
+                  className={cx(
+                    'inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-2.5 py-1 text-xs',
+                    on ? 'border-indigo-500 bg-indigo-600 text-white' : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-200'
+                  )}
+                >
+                  <span className="truncate">{p.location}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {places.length > 0 && (
           <div className="known-places flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500">
@@ -91,6 +125,7 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
                 type="button"
                 onClick={() => {
                   onChange({ location: p.location, locationUrl: p.locationUrl });
+                    setChosen(p.location);
                   setMsg('');
                 }}
                 title={p.locationUrl ? 'Lieu lié à Google Maps' : 'Lieu sans lien Google Maps'}

@@ -131,3 +131,24 @@ export function directionsUrl(location, url) {
 
 /** Temps de trajet proposés (minutes). */
 export const TRAVEL_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+// ── Lieux d'une activité obligatoire (#80) : [{ id, name, url }] ───────────────────────────
+/** Lien Google Maps d'une position « lat,lng ». */
+export const coordsUrl = (c) => `https://www.google.com/maps/search/?api=1&query=${c}`;
+
+/** Lieux d'une activité obligatoire, au format des suggestions du champ Lieu. */
+export const commitmentPlaces = (c) =>
+  (c?.places || []).filter((p) => String(p.name || '').trim()).map((p) => ({ location: p.name.trim(), locationUrl: p.url || null }));
+
+/**
+ * Ajoute le lieu d'une tâche aux lieux d'une activité (même nom = même lieu ; un lien manquant est complété).
+ * Renvoie la nouvelle liste, ou null si rien ne change.
+ */
+export function addPlaceTo(places = [], { location, locationUrl }, id = () => Math.random().toString(36).slice(2, 10)) {
+  const name = String(location || '').trim();
+  if (!name) return null;
+  const i = places.findIndex((p) => norm(p.name) === norm(name));
+  if (i < 0) return [...places, { id: id(), name, url: locationUrl || null }];
+  if (locationUrl && places[i].url !== locationUrl) return places.map((p, k) => (k === i ? { ...p, url: locationUrl } : p));
+  return null;
+}

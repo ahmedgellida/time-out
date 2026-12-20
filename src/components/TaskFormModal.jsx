@@ -10,6 +10,7 @@ import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadW
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
 import { LocationField } from './Location';
+import { addPlaceTo, commitmentPlaces } from '../lib/location';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const { state, idx, actions } = useStore();
@@ -58,6 +59,9 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const tMin = win && win.b <= 1440 ? minToTime(win.a) : undefined;
   const tMax = win && win.b <= 1440 ? minToTime(win.b % 1440 || 1439) : undefined;
 
+  // Activité obligatoire choisie (#80) : ses lieux sont proposés, et le lieu de la tâche lui est ajouté.
+  const anchoredCommitment = form.anchor === 'commitment' && form.commitmentId ? (state.commitments || []).find((c) => c.id === form.commitmentId) : null;
+
   const submit = (e) => {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le titre est obligatoire.');
@@ -91,6 +95,10 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
         const m = anchorError(state, { ...t, ...patch, anchor: form.anchor, commitmentId: patch.commitmentId || '', habitId: patch.habitId || '' });
         if (m) return setError(`Créneau du ${fmtDate(t.date)} : ${m}`);
       }
+    }
+    if (anchoredCommitment && data.location) {
+      const next = addPlaceTo(anchoredCommitment.places || [], data, uid);
+      if (next) actions.updateCommitment(anchoredCommitment.id, { places: next });
     }
     for (const { t, patch } of siblings) actions.updateTask(t.id, patch);
     const seriesId = extra.length ? task?.seriesId || uid() : task?.seriesId || null;
@@ -314,7 +322,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             </Field>
           )}
         </div>
-        <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} travelAuto={form.travelAuto} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
+        <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} travelAuto={form.travelAuto} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} suggested={anchoredCommitment ? { label: `Lieux de « ${anchoredCommitment.title} » :`, places: commitmentPlaces(anchoredCommitment) } : null} />
         <Field label="Notes">
           <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />
         </Field>

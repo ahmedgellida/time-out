@@ -20,7 +20,7 @@ export function knownCoords(location, url) {
 }
 
 /** Noms qui désignent un lieu personnel : introuvables sur une carte, il faut leur lien Google Maps. */
-const VAGUE = /^(ma |la |le |mon )?(maison|domicile|chez moi|home|bureau|travail|boulot|école|ecole|parents|famille)$/i;
+export const VAGUE = /^(ma |la |le |mon )?(maison|domicile|chez moi|home|bureau|travail|boulot|école|ecole|parents|famille)$/i;
 
 /** Position d'un lieu (géocodage OpenStreetMap si besoin, mis en cache sur l'appareil). */
 export async function placeCoords(location, url, near = null) {
