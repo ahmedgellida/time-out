@@ -1,10 +1,12 @@
 // Placer un lieu sur une carte (#76) : carte OpenStreetMap (Leaflet, sans clé), repère fixe au centre.
 // Utile quand Google Maps ne donne qu'un lien court (maps.app.goo.gl) dont la position n'est pas lisible.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { geoAllowed, getLiveTravel } from '../lib/travel';
+import { coordsOf } from '../lib/location';
 
 const DEFAULT = [33.5731, -7.5898]; // Casablanca, si aucune position n'est connue
 const toLL = (c) => (c ? c.split(',').map(Number) : null);
@@ -41,6 +43,12 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
 
   /** Recherche OpenStreetMap près du centre ; si le nom exact est introuvable, essaie avec moins de mots (« Bouskoura garrage » → « Bouskoura »). */
   const search = async (text = q) => {
+    // Coordonnées collées (Google Maps : appui long sur la carte, puis toucher les coordonnées pour les copier) (#78).
+    const c0 = coordsOf(String(text).replace(/[()]/g, ''));
+    if (c0 && map.current) {
+      map.current.setView(toLL(c0), 18);
+      return setMsg('Repère placé sur les coordonnées collées : touchez « Utiliser ce point ».');
+    }
     const words = String(text).trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
     setMsg('Recherche…');
@@ -76,8 +84,8 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
     onPick(`${c.lat.toFixed(5)},${c.lng.toFixed(5)}`);
   };
 
-  return (
-    <div className="map-picker fixed inset-0 z-[80] flex flex-col bg-white dark:bg-zinc-900" role="dialog" aria-label="Placer le lieu sur la carte">
+  return createPortal(
+    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="map-picker fixed inset-0 z-[80] flex flex-col bg-white dark:bg-zinc-900" role="dialog" aria-label="Placer le lieu sur la carte">
       <div className="flex items-center gap-2 border-b border-zinc-200 p-2 dark:border-zinc-700" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         <button type="button" onClick={onClose} className="rounded p-1.5 text-zinc-500" title="Fermer">
           <X className="h-5 w-5" />
@@ -85,11 +93,13 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
         <form
           className="flex min-w-0 flex-1 items-center gap-1"
           onSubmit={(e) => {
+            // Ne pas envoyer aussi le formulaire de la tâche (la carte est affichée dans ce formulaire) (#78).
             e.preventDefault();
+            e.stopPropagation();
             search(q);
           }}
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un lieu" className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un lieu ou coller des coordonnées" className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800" />
           <button type="submit" className="rounded-md border border-zinc-200 p-1.5 dark:border-zinc-700" title="Chercher">
             <Search className="h-4 w-4" />
           </button>
@@ -113,6 +123,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

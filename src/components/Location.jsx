@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Car, ClipboardPaste, Crosshair, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { TRAVEL_CHOICES, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { TRAVEL_CHOICES, coordsOf, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { geoAllowed, getLiveTravel, knownCoords, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
@@ -46,11 +46,19 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
     else setMsg(p.name || keep ? 'Lieu Google Maps enregistré.' : 'Lien enregistré : vous pouvez renommer le lieu ci-dessus.');
     return true;
   };
+  // Coordonnées collées (copiées d'un repère Google Maps) : position exacte, le nom du lieu est gardé (#78).
+  const applyCoords = (text) => {
+    const c = coordsOf(String(text || '').replace(/[()]/g, ''));
+    if (!c) return false;
+    onChange({ location: v && !parseMapsShare(v) && !coordsOf(v) ? v : `Position ${c.replace(',', ', ')}`, locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
+    setMsg('Coordonnées enregistrées : position exacte du lieu.');
+    return true;
+  };
   const paste = async () => {
     setMsg('');
     try {
       const text = await navigator.clipboard.readText();
-      if (!apply(text)) setMsg('Le presse-papiers ne contient pas de lien Google Maps. Dans Maps : Partager › Copier le lien.');
+      if (!applyCoords(text) && !apply(text)) setMsg('Le presse-papiers ne contient ni lien Google Maps ni coordonnées. Dans Maps : Partager › Copier le lien.');
     } catch {
       setMsg('Collage refusé : faites un appui long dans le champ Lieu puis « Coller ».');
     }
@@ -88,7 +96,8 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
             maxLength={500}
             placeholder="Nom du lieu, ou collez un lien Google Maps"
             onPaste={(e) => {
-              if (apply(e.clipboardData.getData('text'))) e.preventDefault();
+              const text = e.clipboardData.getData('text');
+              if (applyCoords(text) || apply(text)) e.preventDefault();
             }}
             onChange={(e) => {
               if (!apply(e.target.value)) onChange({ location: e.target.value, locationUrl: e.target.value.trim() ? url || null : null });
