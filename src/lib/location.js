@@ -1,0 +1,78 @@
+// Lieux choisis dans Google Maps (#65) : lecture d'un lien partagé, liens et mini-carte, sans clé d'API.
+
+const MAPS_RE = /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)[^\s<>"']*/i;
+const COORDS_RE = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+
+/** Le texte contient-il un lien Google Maps ? */
+export const hasMapsLink = (text) => MAPS_RE.test(String(text || ''));
+
+const plus = (s) => {
+  try {
+    return decodeURIComponent(String(s).replace(/\+/g, ' ')).trim();
+  } catch {
+    return String(s).replace(/\+/g, ' ').trim();
+  }
+};
+
+/** Coordonnées « lat, lng » d'un texte, sinon null. */
+export function coordsOf(text) {
+  const m = COORDS_RE.exec(String(text || ''));
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? `${lat},${lng}` : null;
+}
+
+/**
+ * Lit un partage Google Maps (« Nom\nAdresse\nhttps://maps.app.goo.gl/… » ou un lien complet).
+ * Renvoie { url, name, coords } ou null s'il n'y a pas de lien Google Maps.
+ */
+export function parseMapsShare(text) {
+  const raw = String(text || '');
+  const m = MAPS_RE.exec(raw);
+  if (!m) return null;
+  const url = m[0].replace(/[).,;]+$/, '');
+  const lines = raw
+    .replace(m[0], '\n')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  let name = lines.slice(0, 2).join(', ');
+  let coords = null;
+  try {
+    const u = new URL(url);
+    const p = u.pathname;
+    const d3 = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(p + u.search);
+    const at = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(p);
+    if (d3) coords = `${Number(d3[1])},${Number(d3[2])}`;
+    else if (at) coords = `${Number(at[1])},${Number(at[2])}`;
+    const place = /\/(?:place|search)\/([^/@]+)/.exec(p);
+    const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('destination');
+    if (!coords && q && coordsOf(q)) coords = coordsOf(q);
+    if (!name) {
+      if (place && !coordsOf(plus(place[1]))) name = plus(place[1]);
+      else if (q && !coordsOf(q)) name = plus(q);
+    }
+    if (!coords && place && coordsOf(plus(place[1]))) coords = coordsOf(plus(place[1]));
+  } catch {
+    /* lien illisible : on garde le lien tel quel */
+  }
+  return { url, name: name.slice(0, 200), coords };
+}
+
+/** Lien qui ouvre le lieu dans Google Maps (le lien choisi, sinon une recherche). */
+export const mapsUrl = (location, url) =>
+  url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location || '')}`;
+
+/** Page Google Maps pour choisir un lieu (en partant du texte déjà saisi). */
+export const pickUrl = (location) => {
+  const q = String(location || '').trim();
+  return q && !hasMapsLink(q) ? mapsUrl(q) : 'https://www.google.com/maps';
+};
+
+/** Mini-carte Google Maps intégrable (sans clé) : position du lien, sinon le nom. */
+export function embedUrl(location, url) {
+  const c = (url && parseMapsShare(url)?.coords) || coordsOf(location);
+  const q = c || String(location || '').trim();
+  return q ? `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed` : null;
+}

@@ -142,7 +142,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false, hid
               {task.until && ` jusqu'au ${fmtDate(task.until)}`}
             </span>
           )}
-          {task.location && <LocationLink location={task.location} className="max-w-[14rem]" />}
+          {task.location && <LocationLink location={task.location} url={task.locationUrl} className="max-w-[14rem]" />}
           {habit && (
             <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Événement">
               <Repeat className="h-3.5 w-3.5 shrink-0" />

@@ -1,65 +1,131 @@
-import { useState } from 'react';
-import { LocateFixed, MapPin } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ClipboardPaste, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
+import { embedUrl, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 
-/** Lien d'un lieu vers la carte (Google Maps ; sur iPhone, Plans peut aussi l'ouvrir). */
-export const mapsUrl = (location) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+export { mapsUrl };
 
-/** Champ « Lieu » des fiches tâche et événement, avec « Ma position ». */
-export function LocationField({ value, onChange }) {
+/**
+ * Champ « Lieu » des fiches tâche et événement (#64, #65) : le lieu se choisit dans Google Maps
+ * (bouton qui ouvre Maps, puis « Coller le lien » ou collage dans le champ) ; mini-carte du lieu.
+ * onChange({ location, locationUrl }).
+ */
+export function LocationField({ value, url, onChange }) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const v = value || '';
+  // Mini-carte : mise à jour après une courte pause dans la frappe.
+  const [shown, setShown] = useState(() => embedUrl(v, url));
+  useEffect(() => {
+    const tm = setTimeout(() => setShown(embedUrl(v, url)), 700);
+    return () => clearTimeout(tm);
+  }, [v, url]);
+
+  const apply = (text) => {
+    const p = parseMapsShare(text);
+    if (!p) return false;
+    const keep = v && !parseMapsShare(v) ? v : '';
+    onChange({ location: p.name || keep || (p.coords ? `Position ${p.coords.replace(',', ', ')}` : 'Lieu Google Maps'), locationUrl: p.url });
+    setMsg(p.name || keep ? 'Lieu Google Maps enregistré.' : 'Lien enregistré : vous pouvez renommer le lieu ci-dessus.');
+    return true;
+  };
+  const paste = async () => {
+    setMsg('');
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!apply(text)) setMsg('Le presse-papiers ne contient pas de lien Google Maps. Dans Maps : Partager › Copier le lien.');
+    } catch {
+      setMsg('Collage refusé : faites un appui long dans le champ Lieu puis « Coller ».');
+    }
+  };
   const here = () => {
-    if (!navigator.geolocation) return setErr('Position non disponible sur cet appareil.');
+    if (!navigator.geolocation) return setMsg('Position non disponible sur cet appareil.');
     setBusy(true);
-    setErr('');
+    setMsg('');
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setBusy(false);
-        onChange(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`);
+        const c = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
+        onChange({ location: v && !parseMapsShare(v) ? v : 'Ma position', locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
       },
       () => {
         setBusy(false);
-        setErr('Position refusée ou introuvable.');
+        setMsg('Position refusée ou introuvable.');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
-  const v = value || '';
+  const btn = 'inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800';
+
   return (
-    <Field label="Lieu" hint={err || undefined}>
-      <div className="location-field flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
+    <Field label="Lieu" hint={msg || (url ? undefined : 'Choisissez le lieu dans Google Maps, puis Partager › Copier le lien, et revenez coller le lien ici.')}>
+      <div className="location-field space-y-2">
+        <div className="relative">
           <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input className={cx(inputCls, 'pl-8')} value={v} onChange={(e) => onChange(e.target.value)} placeholder="Ex. : Bureau, Clinique Atlas, 12 rue…" maxLength={200} />
+          <input
+            className={cx(inputCls, 'pl-8 pr-8')}
+            value={v}
+            maxLength={500}
+            placeholder="Nom du lieu, ou collez un lien Google Maps"
+            onPaste={(e) => {
+              if (apply(e.clipboardData.getData('text'))) e.preventDefault();
+            }}
+            onChange={(e) => {
+              if (!apply(e.target.value)) onChange({ location: e.target.value, locationUrl: e.target.value.trim() ? url || null : null });
+            }}
+          />
+          {(v || url) && (
+            <button type="button" title="Effacer le lieu" onClick={() => onChange({ location: '', locationUrl: null })} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 hover:text-zinc-600">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
-        <button type="button" onClick={here} disabled={busy} title="Utiliser ma position actuelle" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
-          <LocateFixed className="h-3.5 w-3.5" /> {busy ? '…' : 'Ma position'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <a href={pickUrl(v)} target="_blank" rel="noopener noreferrer" className={cx(btn, 'border-indigo-200 text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300')}>
+            <MapIcon className="h-3.5 w-3.5" /> Choisir dans Google Maps
+          </a>
+          <button type="button" onClick={paste} className={btn}>
+            <ClipboardPaste className="h-3.5 w-3.5" /> Coller le lien
+          </button>
+          <button type="button" onClick={here} disabled={busy} className={btn} title="Utiliser ma position actuelle">
+            <LocateFixed className="h-3.5 w-3.5" /> {busy ? '…' : 'Ma position'}
+          </button>
+        </div>
+        {url && (
+          <p className="location-linked flex min-w-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+            <Link2 className="h-3.5 w-3.5 shrink-0" />
+            <a href={url} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">Lié à Google Maps</a>
+          </p>
+        )}
+        {shown && (
+          <iframe
+            title="Carte du lieu"
+            src={shown}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="location-map h-40 w-full rounded-lg border border-zinc-200 dark:border-zinc-700"
+          />
+        )}
       </div>
-      {v.trim() && (
-        <a href={mapsUrl(v.trim())} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-          Voir sur la carte
-        </a>
-      )}
     </Field>
   );
 }
 
-/** Lieu affiché sous une tâche ou un événement : touche = ouvrir la carte. */
-export function LocationLink({ location, className }) {
-  if (!location) return null;
+/** Lieu affiché sous une tâche ou un événement : touche = ouvrir le lieu dans Google Maps. */
+export function LocationLink({ location, url, className }) {
+  if (!location && !url) return null;
+  const label = location || 'Lieu';
   return (
     <a
-      href={mapsUrl(location)}
+      href={mapsUrl(location, url)}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      title={`Ouvrir « ${location} » sur la carte`}
+      title={`Ouvrir « ${label} » dans Google Maps`}
       className={cx('location-link inline-flex min-w-0 items-center gap-1 text-zinc-500 hover:text-indigo-600 hover:underline dark:hover:text-indigo-400', className)}
     >
       <MapPin className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">{location}</span>
+      <span className="truncate">{label}</span>
     </a>
   );
 }
