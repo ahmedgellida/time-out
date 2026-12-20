@@ -113,6 +113,7 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, peri
       ...(span ? [`DTSTART:${utcStamp(span.start)}`, `DTEND:${utcStamp(span.end)}`] : [`DTSTART;VALUE=DATE:${dayStamp(t.date)}`, `DTEND;VALUE=DATE:${dayStamp(addDays(t.date, 1))}`]),
       `SUMMARY:${esc(t.title)}`,
       `DESCRIPTION:${esc(details(t, idx))}`,
+      ...(t.location ? [`LOCATION:${esc(t.location)}`] : []),
       ...(goal ? [`CATEGORIES:${esc(goal.title)}`] : []),
       'TRANSP:OPAQUE'
     );
@@ -154,6 +155,6 @@ export function downloadICS(text, name = `time-out-${todayISO()}.ics`) {
 export function googleCalendarUrl(t, idx) {
   const span = taskSpan(t);
   const dates = span ? `${utcStamp(span.start)}/${utcStamp(span.end)}` : `${dayStamp(t.date)}/${dayStamp(addDays(t.date, 1))}`;
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates, details: details(t, idx) });
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates, details: details(t, idx), ...(t.location ? { location: t.location } : {}) });
   return `https://calendar.google.com/calendar/render?${q}`;
 }

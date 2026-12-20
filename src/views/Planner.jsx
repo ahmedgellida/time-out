@@ -258,7 +258,7 @@ function EventChip({ habit }) {
         e.stopPropagation();
         openModal('habit', { habit: state.habits.find((x) => x.id === habit.id) || habit });
       }}
-      title={`${habit.title}${habit.time ? ` · ${habit.time}` : ''} — modifier l’événement`}
+      title={`${habit.title}${habit.time ? ` · ${habit.time}` : ''}${habit.location ? ` · ${habit.location}` : ''} — modifier l’événement`}
       className="flex w-full items-center gap-1 truncate rounded bg-indigo-50 px-1 py-0.5 text-left text-[10px] font-medium text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
     >
       <span aria-hidden className="shrink-0">{eventEmoji(habit, state.settings.religion)}</span>
@@ -487,7 +487,7 @@ function DayHabits({ date }) {
                   {eventEmoji(h, state.settings.religion)} {h.title}
                 </div>
                 <div className="truncate text-[11px] text-zinc-500">
-                  {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
+                  {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, h.location ? `📍 ${h.location}` : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
                 </div>
               </button>
               {badge && <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', badge[1])}>{badge[0]}</span>}

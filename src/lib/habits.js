@@ -459,7 +459,7 @@ export function habitTasksOn(state, habitId, date) {
  * « Travail · 3 tâches » / « Routine · à 09:00 · 8 h — Dossier A, Rapport B, +1 autre ».
  */
 export function habitNotice(h, tasks = []) {
-  const head = [EVENT_CATEGORIES[categoryOf(h)].label, h.time ? `à ${h.time}` : null, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · ');
+  const head = [EVENT_CATEGORIES[categoryOf(h)].label, h.time ? `à ${h.time}` : null, h.minutes ? fmtMinutes(h.minutes) : null, h.location ? `📍 ${h.location}` : null].filter(Boolean).join(' · ');
   if (!tasks.length) return { title: h.title, body: head };
   const names = tasks.slice(0, 3).map((t) => t.title);
   const more = tasks.length - names.length;

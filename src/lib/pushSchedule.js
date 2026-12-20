@@ -63,7 +63,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
         `t:${t.id}:${t.startTime}`,
         at(date, t.startTime, c.lead),
         t.title,
-        [c.lead ? `À ${t.startTime} (dans ${c.lead} min)` : `Maintenant (${t.startTime})`, fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean).join(' · ')
+        [c.lead ? `À ${t.startTime} (dans ${c.lead} min)` : `Maintenant (${t.startTime})`, fmtMinutes(t.estimatedMinutes), t.location && `📍 ${t.location}`, goal?.title].filter(Boolean).join(' · ')
       );
       if (wantsExact(c) && state.activeTimer?.taskId !== t.id)
         push(

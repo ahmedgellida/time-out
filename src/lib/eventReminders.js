@@ -22,7 +22,7 @@ export function eventNotices(state, fireDate) {
       key: `ev:${h.id}:${date}`,
       date,
       title: `${eventEmoji(h, religion)} ${h.title}`,
-      body: [atDate(h, date).time ? `${when} à ${atDate(h, date).time}` : when, EVENT_CATEGORIES[categoryOf(h)].label].join(' · '),
+      body: [atDate(h, date).time ? `${when} à ${atDate(h, date).time}` : when, EVENT_CATEGORIES[categoryOf(h)].label, h.location && `📍 ${h.location}`].filter(Boolean).join(' · '),
       url: './#/habits',
     });
   }

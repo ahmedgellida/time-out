@@ -9,6 +9,7 @@ import { frequencyLabel, timeLabel } from '../lib/habits';
 import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
+import { LocationField } from './Location';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const { state, idx, actions } = useStore();
@@ -70,7 +71,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       if (m) return setError(`Créneau ${i + 2} (${fmtDate(x.date)}) : ${m}`);
     }
     const data = {
-      title: form.title.trim(), notes: form.notes, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, 
+      title: form.title.trim(), notes: form.notes, location: (form.location || '').trim() || null, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, 
       anchor: form.anchor || null, habitId: (form.anchor === 'habit' && form.habitId) || null, commitmentId: (form.anchor === 'commitment' && form.commitmentId) || null,
       until: form.recurrence !== 'none' ? form.until || null : null,
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
@@ -82,7 +83,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     let siblings = [];
     if (all) {
       const timeChanged = (form.startTime || null) !== (task.startTime || null) || Number(form.estimatedMinutes) !== Number(task.estimatedMinutes);
-      const common = { title: data.title, notes: data.notes, goalId: data.goalId, milestoneId: data.milestoneId, anchor: data.anchor, habitId: data.habitId, commitmentId: data.commitmentId };
+      const common = { title: data.title, notes: data.notes, location: data.location, goalId: data.goalId, milestoneId: data.milestoneId, anchor: data.anchor, habitId: data.habitId, commitmentId: data.commitmentId };
       siblings = series
         .filter((t) => t.id !== task.id)
         .map((t) => ({ t, patch: { ...common, ...(timeChanged ? { startTime: t.date ? data.startTime : null, estimatedMinutes: data.estimatedMinutes } : {}) } }));
@@ -313,6 +314,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             </Field>
           )}
         </div>
+        <LocationField value={form.location} onChange={(v) => setForm((f) => ({ ...f, location: v }))} />
         <Field label="Notes">
           <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />
         </Field>

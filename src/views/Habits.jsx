@@ -17,6 +17,7 @@ import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor
 import { confirmHoliday, holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 import { SharedBadge } from '../components/Share';
+import { LocationLink } from '../components/Location';
 
 const WEEKS = 12;
 
@@ -176,6 +177,7 @@ function HabitCard({ habit, done }) {
           <p className="mt-0.5 text-xs text-zinc-500">
             {[frequencyLabel(habit), timeLabel(habit), habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
           </p>
+          {habit.location && <LocationLink location={habit.location} className="mt-0.5 max-w-full text-xs" />}
           {!habit.archived && activePause(habit, T) && (
             <p className="mt-1 inline-block rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
               En pause{activePause(habit, T).label ? ` (${activePause(habit, T).label})` : ''} jusqu'au {fmtDate(pauseEnd(habit, T), { day: 'numeric', month: 'long' })}

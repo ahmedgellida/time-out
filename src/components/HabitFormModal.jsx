@@ -12,6 +12,7 @@ import { allHolidayPeriods, holidaysOf } from '../lib/holidays';
 import PauseEditor, { cleanPauses, pausesError } from './PauseEditor';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
+import { LocationField } from './Location';
 
 export const HABIT_PRESETS = [
   { category: 'routine', kind: 'reading', title: 'Lecture', frequency: 'daily', minutes: 20, time: '22:00', endTime: '22:20' },
@@ -169,6 +170,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       pauseLeaves: Boolean(f.pauseLeaves),
       countsForGoal: f.countsForGoal !== false,
       fill: Boolean(f.fill),
+      location: (f.location || '').trim() || null,
       sharedWith: habit?.sharedFrom ? [] : f.sharedWith || [],
     };
     const seriesId = multi.length ? habit?.seriesId || uid() : habit?.seriesId || null;
@@ -506,6 +508,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         </div>
         )}
 
+        <LocationField value={f.location} onChange={(v) => setF((x) => ({ ...x, location: v }))} />
         <ShareWith kind="event" itemId={habit?.id} value={f.sharedWith} onChange={(v) => setF((x) => ({ ...x, sharedWith: v }))} sharedFrom={habit?.sharedFrom} />
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>

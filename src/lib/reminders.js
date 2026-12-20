@@ -91,7 +91,7 @@ export function extraAlerts(state, idx, cfg, date) {
     const start = timeToMin(t.startTime);
     const key = `t:${t.id}:${t.startTime}`;
     const goal = idx.goalById?.[t.goalId];
-    const extra = [fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean);
+    const extra = [fmtMinutes(t.estimatedMinutes), t.location && `📍 ${t.location}`, goal?.title].filter(Boolean);
     const running = state.activeTimer?.taskId === t.id;
     const started = running || (idx.actualByTask?.[t.id] || 0) > 0;
     if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'task', taskId: t.id, title: t.title, body: [`${leadLabel(early)} à ${t.startTime}`, ...extra].join(' · '), url: './#/today' });
@@ -279,6 +279,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
       body: [
         delta > 0 ? `Dans ${delta} min (${t.startTime})` : delta === 0 ? `Maintenant (${t.startTime})` : `Prévue à ${t.startTime}`,
         fmtMinutes(t.estimatedMinutes),
+        t.location && `📍 ${t.location}`,
         goal?.title,
       ]
         .filter(Boolean)

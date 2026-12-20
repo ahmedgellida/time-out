@@ -11,6 +11,7 @@ import { AccountChip, displayName } from '../components/Account';
 import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
 import Planner from './Planner';
+import { LocationLink } from '../components/Location';
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
 const nowMinutes = () => {
@@ -176,6 +177,7 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
             <Clock className="h-3.5 w-3.5" /> {fmtMinutes(t.estimatedMinutes)}
             {spent > 0 && ` · ${fmtMinutes(spent)} faites`}
           </span>
+          <LocationLink location={t.location} className="max-w-full" />
         </div>
         <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
           {!running && (
