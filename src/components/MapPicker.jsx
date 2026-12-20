@@ -15,6 +15,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
   const box = useRef(null);
   const map = useRef(null);
   const [q, setQ] = useState(name);
+  const [found, setFound] = useState(''); // nom du lieu trouvé par la recherche, proposé si aucun nom n'est saisi (#82)
   const [msg, setMsg] = useState(start ? 'Déplacez la carte pour mettre le repère sur le lieu exact.' : 'Google n’a pas donné la position de ce lieu : placez le repère sur le lieu exact.');
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
     const c0 = coordsOf(String(text).replace(/[()]/g, ''));
     if (c0 && map.current) {
       map.current.setView(toLL(c0), 18);
-      return setMsg('Repère placé sur les coordonnées collées : touchez « Utiliser ce point ».');
+      return setMsg('Repère placé sur les coordonnées collées : touchez « Ajouter ce lieu ».');
     }
     const words = String(text).trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
@@ -62,6 +63,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
         const [hit] = res.ok ? await res.json() : [];
         if (!map.current) return;
         if (hit) {
+          if (n === words.length) setFound(String(hit.name || hit.display_name || '').split(',')[0].trim());
           map.current.setView([Number(hit.lat), Number(hit.lon)], n === words.length ? 17 : 15);
           return setMsg(n === words.length ? 'Lieu trouvé : vérifiez, puis ajustez le repère si besoin.' : `« ${text} » introuvable tel quel : carte centrée sur « ${part} ». Déplacez la carte jusqu’au lieu exact.`);
         }
@@ -82,7 +84,7 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
   };
   const pick = () => {
     const c = map.current.getCenter();
-    onPick(`${c.lat.toFixed(5)},${c.lng.toFixed(5)}`);
+    onPick(`${c.lat.toFixed(5)},${c.lng.toFixed(5)}`, found);
   };
 
   return createPortal(
@@ -99,6 +101,8 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
             e.stopPropagation();
             // Fermer le clavier : les boutons du bas redeviennent visibles (#81).
             document.activeElement?.blur?.();
+            // iPhone : après le clavier, la page peut rester décalée ; on la remet en haut (#82).
+            setTimeout(() => window.scrollTo(0, 0), 300);
             search(q);
           }}
         >
@@ -111,20 +115,15 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
           <LocateFixed className="h-4 w-4" />
         </button>
       </div>
+      <div className="flex items-center gap-2 border-b border-zinc-200 bg-zinc-50 px-2 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
+        <p className="map-picker-msg min-w-0 flex-1 text-xs text-zinc-600 dark:text-zinc-300">{msg}</p>
+        <button type="button" onClick={pick} className="map-picker-ok shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
+          Ajouter ce lieu
+        </button>
+      </div>
       <div className="relative flex-1">
         <div ref={box} className="absolute inset-0" />
         <MapPin className="pointer-events-none absolute left-1/2 top-1/2 z-[1000] h-9 w-9 -translate-x-1/2 -translate-y-full fill-red-500 text-red-700 drop-shadow" />
-      </div>
-      <div className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-700" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        <p className="map-picker-msg text-xs text-zinc-500">{msg}</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="flex-1 rounded-md border border-zinc-200 py-2 text-sm dark:border-zinc-700">
-            Annuler
-          </button>
-          <button type="button" onClick={pick} className="map-picker-ok flex-[2] rounded-md bg-indigo-600 py-2 text-sm font-medium text-white">
-            Utiliser ce point
-          </button>
-        </div>
       </div>
     </div>,
     document.body

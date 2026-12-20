@@ -61,7 +61,7 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
   const btn = 'inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800';
 
   return (
-    <Field label="Lieu" hint={msg || (url ? undefined : 'Touchez « Placer sur la carte » pour poser le repère du lieu : le temps de trajet en dépend.')}>
+    <Field label="Lieu" hint={msg || (url ? undefined : 'Touchez « Placer sur la carte », cherchez le lieu, puis « Ajouter ce lieu » : le temps de trajet en dépend.')}>
       <div className="location-field space-y-2">
         <div className="relative">
           <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -147,9 +147,10 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
             name={v && !parseMapsShare(v) ? v : ''}
             start={knownCoords(v, url)}
             onClose={() => setPicking(false)}
-            onPick={(c) => {
+            onPick={(c, found) => {
               setPicking(false);
-              onChange({ location: v && !parseMapsShare(v) ? v : 'Lieu', locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
+              // Aucun nom saisi : on reprend celui du lieu trouvé par la recherche (#82).
+              onChange({ location: v && !parseMapsShare(v) ? v : found || 'Lieu', locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
               setMsg('Repère enregistré : position exacte du lieu.');
             }}
           />

@@ -165,8 +165,9 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
               name={places.find((p) => p.id === picking)?.name || ''}
               start={parseMapsShare(places.find((p) => p.id === picking)?.url || '')?.coords || null}
               onClose={() => setPicking(null)}
-              onPick={(c) => {
-                setPlace(picking, { url: coordsUrl(c) });
+              onPick={(c, found) => {
+                const cur = places.find((p) => p.id === picking);
+                setPlace(picking, { url: coordsUrl(c), ...(!String(cur?.name || '').trim() && found ? { name: found } : {}) });
                 setPicking(null);
               }}
             />
