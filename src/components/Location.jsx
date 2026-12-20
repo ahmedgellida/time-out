@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Car, ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { TRAVEL_CHOICES, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { geoAllowed, getLiveTravel, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
@@ -227,6 +227,10 @@ export function TravelBadge({ item, className }) {
     );
   }
   const same = liveSameAs(item, l);
+  // Toucher le trajet ouvre l'itinéraire Google Maps : on voit la destination enregistrée (#75).
+  const dir = directionsUrl(item.location, item.locationUrl);
+  const link = dir ? { href: dir, target: '_blank', rel: 'noopener noreferrer', onClick: (e) => e.stopPropagation() } : {};
+  const Tag = dir ? 'a' : 'span';
   const warn = same ? (
     <span className="travel-same inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-400" title={`Ce lieu est enregistré au même endroit que « ${same} ». Ouvrez la fiche et choisissez le bon lieu dans Google Maps.`}>
       même endroit que « {same} » ?
@@ -235,20 +239,21 @@ export function TravelBadge({ item, className }) {
   if (m <= 2)
     return (
       <span className={cx('inline-flex flex-wrap items-center gap-x-2', className)}>
-        <span className="travel-here inline-flex items-center gap-1 whitespace-nowrap text-emerald-700 dark:text-emerald-400" title={`Vous êtes sur place (position vérifiée à ${hhmm(l.at)}).`}>
+        <Tag {...link} className="travel-here hover:underline inline-flex items-center gap-1 whitespace-nowrap text-emerald-700 dark:text-emerald-400" title={`Vous êtes sur place (position vérifiée à ${hhmm(l.at)}).`}>
           <MapPin className="h-3.5 w-3.5 shrink-0" /> Vous y êtes
-        </span>
+        </Tag>
         {warn}
       </span>
     );
   return (
     <span className={cx('inline-flex flex-wrap items-center gap-x-2', className)}>
-    <span
-      className="travel-badge inline-flex items-center gap-1 whitespace-nowrap text-sky-700 dark:text-sky-300"
-      title={`Trajet en voiture depuis votre position (sans la circulation), calculé à ${hhmm(l.at)} ; recalculé toutes les 5 min`}
+    <Tag
+      {...link}
+      className="travel-badge hover:underline inline-flex items-center gap-1 whitespace-nowrap text-sky-700 dark:text-sky-300"
+      title={`Trajet en voiture depuis votre position (sans la circulation), calculé à ${hhmm(l.at)} ; recalculé toutes les 5 min. Toucher : itinéraire dans Google Maps`}
     >
       <Car className="h-3.5 w-3.5 shrink-0" /> {fmtMinutes(m)} d’ici
-    </span>
+    </Tag>
     {warn}
     </span>
   );

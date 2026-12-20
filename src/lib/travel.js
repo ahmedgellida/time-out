@@ -141,19 +141,21 @@ export function subscribeLiveTravel(f) {
 export const liveMissing = (item, l = live) => Boolean(item?.location && l.missing?.[placeKey(item.location, item.locationUrl)]);
 /** Autre lieu (nom différent) placé au même endroit, à ~100 m près (#74) : souvent « Ma position » touché ailleurs que sur place. */
 export const liveSameAs = (item, l = live) => (item?.location ? l.same?.[placeKey(item.location, item.locationUrl)] || null : null);
-/** Lieux de noms différents aux mêmes coordonnées (arrondies à 0,001°) : clé du lieu → nom de l'autre lieu. */
+/** Distance en mètres entre deux positions « lat,lng ». */
+export function distanceM(a, b) {
+  const [la1, lo1] = a.split(',').map(Number);
+  const [la2, lo2] = b.split(',').map(Number);
+  const r = Math.PI / 180;
+  const x = (lo2 - lo1) * r * Math.cos(((la1 + la2) / 2) * r);
+  const y = (la2 - la1) * r;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+/** Lieux de noms différents à moins de 150 m l'un de l'autre (#74, #75) : clé du lieu → nom de l'autre lieu. */
 export function samePlaces(dests) {
-  const by = new Map();
-  for (const d of dests) {
-    const k = d.c.split(',').map((x) => Number(x).toFixed(3)).join(',');
-    by.set(k, [...(by.get(k) || []), d]);
-  }
   const out = {};
-  for (const group of by.values()) {
-    for (const d of group) {
-      const other = group.find((o) => o.name.trim().toLowerCase() !== d.name.trim().toLowerCase());
-      if (other) out[d.key] = other.name;
-    }
+  for (const d of dests) {
+    const other = dests.find((o) => o !== d && o.name.trim().toLowerCase() !== d.name.trim().toLowerCase() && distanceM(d.c, o.c) < 150);
+    if (other) out[d.key] = other.name;
   }
   return out;
 }

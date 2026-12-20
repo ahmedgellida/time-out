@@ -45,7 +45,9 @@ export function parseMapsShare(text) {
     const d3 = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(p + u.search);
     const at = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(p);
     if (d3) coords = `${Number(d3[1])},${Number(d3[2])}`;
-    else if (at) coords = `${Number(at[1])},${Number(at[2])}`;
+    // « @lat,lng » est le centre de la carte affichée : ce n'est le lieu que pour un lien /place/ (#75) ;
+    // dans un lien de recherche, c'est souvent la position de l'utilisateur.
+    else if (at && /\/place\//.test(p)) coords = `${Number(at[1])},${Number(at[2])}`;
     const place = /\/(?:place|search)\/([^/@]+)/.exec(p);
     const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('destination');
     if (!coords && q && coordsOf(q)) coords = coordsOf(q);
