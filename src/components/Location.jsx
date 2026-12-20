@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl, placeTravel } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { useStore } from '../store/store';
 
@@ -12,11 +12,18 @@ export { mapsUrl };
  * (bouton qui ouvre Maps, puis « Coller le lien » ou collage dans le champ) ; mini-carte du lieu.
  * onChange({ location, locationUrl }).
  */
-export function LocationField({ value, url, travel = 0, start = '', onChange }) {
+export function LocationField({ value, url, travel = 0, start = '', onChange: emit }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const v = value || '';
   const { state } = useStore();
+  // Temps de trajet habituel (#68) : rempli tout seul quand le lieu change, tant qu'on ne l'a pas choisi à la main.
+  const [touched, setTouched] = useState(() => Boolean(travel && value));
+  const onChange = (patch) => {
+    if ('location' in patch && !touched) patch = { ...patch, travelMinutes: placeTravel(state, patch.location) || null };
+    emit(patch);
+  };
+  const usual = v.trim() ? placeTravel(state, v) : null;
   // Lieux déjà utilisés (#66) : proposés quand le champ est vide, filtrés pendant la frappe.
   const typing = v && !url;
   const places = useMemo(() => (url ? [] : knownPlaces(state, typing ? v : '', 6)), [state.tasks, state.habits, v, url]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,6 +111,7 @@ export function LocationField({ value, url, travel = 0, start = '', onChange }) 
               >
                 <MapPin className={cx('h-3 w-3 shrink-0', p.locationUrl ? 'text-emerald-600' : 'text-zinc-400')} />
                 <span className="truncate">{p.location}</span>
+                {p.travel ? <span className="shrink-0 text-zinc-400">· {fmtMinutes(p.travel)}</span> : null}
               </button>
             ))}
           </div>
@@ -131,14 +139,18 @@ export function LocationField({ value, url, travel = 0, start = '', onChange }) 
             <select
               className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={Number(travel) || 0}
-              onChange={(e) => onChange({ travelMinutes: Number(e.target.value) || null })}
+              onChange={(e) => {
+                setTouched(true);
+                emit({ travelMinutes: Number(e.target.value) || null });
+              }}
             >
-              {TRAVEL_CHOICES.map((m) => (
+              {[...new Set([...TRAVEL_CHOICES, Number(travel) || 0])].sort((x, y) => x - y).map((m) => (
                 <option key={m} value={m}>{m ? fmtMinutes(m) : 'Aucun'}</option>
               ))}
             </select>
             {Number(travel) > 0 && (
               <span className="text-xs text-zinc-500">
+                {usual && usual === Number(travel) ? 'Temps habituel pour ce lieu. ' : ''}
                 {start ? `Alerte « Partez maintenant » à ${minToTime((timeToMin(start) - Number(travel) + 1440) % 1440)}.` : 'Indiquez une heure de début pour recevoir l’alerte de départ.'}
               </span>
             )}

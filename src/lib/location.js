@@ -96,7 +96,8 @@ export function knownPlaces(state, query = '', limit = 6) {
     const k = norm(name);
     const at = x.updatedAt || 0;
     const cur = by.get(k);
-    if (!cur) by.set(k, { location: name, locationUrl: x.locationUrl || null, count: 1, at, urlAt: x.locationUrl ? at : -1 });
+    const tr = Number(x.travelMinutes) || 0;
+    if (!cur) by.set(k, { location: name, locationUrl: x.locationUrl || null, count: 1, at, urlAt: x.locationUrl ? at : -1, travel: tr || null, trAt: tr ? at : -1 });
     else {
       cur.count += 1;
       if (at > cur.at) {
@@ -108,6 +109,11 @@ export function knownPlaces(state, query = '', limit = 6) {
         cur.locationUrl = x.locationUrl;
         cur.urlAt = at;
       }
+      // Temps de trajet habituel (#68) : le plus récent indiqué pour ce lieu.
+      if (tr && at >= cur.trAt) {
+        cur.travel = tr;
+        cur.trAt = at;
+      }
     }
   }
   const q = norm(query);
@@ -115,7 +121,20 @@ export function knownPlaces(state, query = '', limit = 6) {
     .filter((p) => !q || (norm(p.location).includes(q) && norm(p.location) !== q))
     .sort((a, b) => b.count - a.count || b.at - a.at)
     .slice(0, limit)
-    .map(({ location, locationUrl, count }) => ({ location, locationUrl, count }));
+    .map(({ location, locationUrl, count, travel }) => ({ location, locationUrl, count, travel }));
+}
+
+/** Temps de trajet habituel d'un lieu (minutes), ou null (#68). */
+export function placeTravel(state, location) {
+  const k = norm(location);
+  if (!k) return null;
+  let best = null;
+  for (const x of [...(state.tasks || []), ...(state.habits || [])]) {
+    const tr = Number(x.travelMinutes) || 0;
+    if (!tr || norm(x.location) !== k) continue;
+    if (!best || (x.updatedAt || 0) >= best.at) best = { tr, at: x.updatedAt || 0 };
+  }
+  return best ? best.tr : null;
 }
 
 /** Itinéraire Google Maps vers le lieu (#67) : position du lien, sinon le nom, sinon le lien lui-même. */
