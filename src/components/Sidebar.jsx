@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AlertsIndicator from './AlertsIndicator';
 import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
@@ -119,6 +120,7 @@ export default function TopNav() {
           >
             {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+          <AlertsIndicator />
           <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
           <button
             type="button"

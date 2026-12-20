@@ -25,6 +25,7 @@ export default function PushScheduler() {
       localStorage.setItem('stepstime-push-error', JSON.stringify({ at: new Date().toISOString(), message: e?.message || String(e) }));
     } finally {
       running.current = false;
+      window.dispatchEvent(new Event('stepstime-push-status')); // voyant des alertes (#84)
     }
   };
 

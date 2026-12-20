@@ -208,7 +208,8 @@ export async function syncPushSchedule(state, idx, now = new Date()) {
     if (e) throw new Error(`Supabase : ${e.message}`);
     n += items.length;
   }
-  localStorage.setItem(SYNCED_KEY, JSON.stringify({ at: new Date().toISOString(), n, devices: (devices || []).length }));
+  // mine : cet appareil est bien enregistré sur le serveur (voyant des alertes, #84).
+  localStorage.setItem(SYNCED_KEY, JSON.stringify({ at: new Date().toISOString(), n, devices: (devices || []).length, mine: (devices || []).some((d) => d.id === deviceId()) }));
   return n;
 }
 

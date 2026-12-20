@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Moon, Settings, Sun } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
 import TopNav, { SyncIndicator } from './components/Sidebar';
+import AlertsIndicator from './components/AlertsIndicator';
 import InstallApp from './components/InstallApp';
 import TimerWidget from './components/TimerWidget';
 import BackupBanner from './components/BackupBanner';
@@ -140,6 +141,7 @@ export default function App() {
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
             <LogoMark size="h-7 w-7" glyph="h-4 w-4" />
             <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
+            <AlertsIndicator />
             <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
             <button
               type="button"
