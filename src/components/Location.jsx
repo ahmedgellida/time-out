@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Car, ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
+import { Car, ClipboardPaste, Crosshair, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
 import { TRAVEL_CHOICES, directionsUrl, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
 import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
-import { geoAllowed, getLiveTravel, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
+import { geoAllowed, getLiveTravel, knownCoords, liveMinutes, liveMissing, liveSameAs, refreshLiveTravel, subscribeLiveTravel, travelFromHere, travelTargets } from '../lib/travel';
 import { useStore } from '../store/store';
+import MapPicker from './MapPicker';
 
 export { mapsUrl };
 
@@ -16,6 +17,9 @@ export { mapsUrl };
 export function LocationField({ value, url, travel = 0, travelAuto = false, start = '', onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [picking, setPicking] = useState(false);
+  // Lien court (maps.app.goo.gl) : la position n'est pas dans le lien et ne peut pas être lue (#76).
+  const short = Boolean(url && !parseMapsShare(url)?.coords);
   const [calc, setCalc] = useState({ busy: false, err: '' });
   const v = value || '';
   const { state } = useStore();
@@ -34,7 +38,8 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
     if (!p) return false;
     const keep = v && !parseMapsShare(v) ? v : '';
     onChange({ location: p.name || keep || (p.coords ? `Position ${p.coords.replace(',', ', ')}` : 'Lieu Google Maps'), locationUrl: p.url });
-    setMsg(p.name || keep ? 'Lieu Google Maps enregistré.' : 'Lien enregistré : vous pouvez renommer le lieu ci-dessus.');
+    if (!p.coords) setMsg('Lien court : Google ne donne pas la position exacte. Touchez « Placer sur la carte » pour poser le repère sur le lieu.');
+    else setMsg(p.name || keep ? 'Lieu Google Maps enregistré.' : 'Lien enregistré : vous pouvez renommer le lieu ci-dessus.');
     return true;
   };
   const paste = async () => {
@@ -123,11 +128,31 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
           <button type="button" onClick={here} disabled={busy} className={btn} title="Utiliser ma position actuelle">
             <LocateFixed className="h-3.5 w-3.5" /> {busy ? '…' : 'Ma position'}
           </button>
+          <button type="button" onClick={() => setPicking(true)} className={cx(btn, 'map-pick', short && 'border-amber-400 text-amber-800 dark:text-amber-300')} title="Poser le repère du lieu sur une carte">
+            <Crosshair className="h-3.5 w-3.5" /> Placer sur la carte
+          </button>
         </div>
+        {picking && (
+          <MapPicker
+            name={v && !parseMapsShare(v) ? v : ''}
+            start={knownCoords(v, url)}
+            onClose={() => setPicking(false)}
+            onPick={(c) => {
+              setPicking(false);
+              onChange({ location: v && !parseMapsShare(v) ? v : 'Lieu', locationUrl: `https://www.google.com/maps/search/?api=1&query=${c}` });
+              setMsg('Repère enregistré : position exacte du lieu.');
+            }}
+          />
+        )}
         {url && (
           <p className="location-linked flex min-w-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
             <Link2 className="h-3.5 w-3.5 shrink-0" />
             <a href={url} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">Lié à Google Maps</a>
+          </p>
+        )}
+        {short && (
+          <p className="location-short text-xs text-amber-700 dark:text-amber-400">
+            Lien court : sa position exacte n’est pas lisible, la carte ci-dessous est une estimation d’après le nom. Touchez « Placer sur la carte » pour que le temps de trajet soit juste.
           </p>
         )}
         {v.trim() && (
@@ -221,7 +246,7 @@ export function TravelBadge({ item, className }) {
   if (m == null) {
     if (!liveMissing(item, l)) return null;
     return (
-      <span className={cx('travel-missing inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-400', className)} title="Ce nom de lieu est trop vague pour la carte : ouvrez la fiche, touchez « Choisir dans Google Maps » et collez le lien du lieu.">
+      <span className={cx('travel-missing inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-400', className)} title="Position du lieu inconnue : ouvrez la fiche et touchez « Placer sur la carte ».">
         <Car className="h-3.5 w-3.5 shrink-0" /> lieu à préciser
       </span>
     );
