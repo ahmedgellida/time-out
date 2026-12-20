@@ -97,10 +97,12 @@ export default function MapPicker({ name = '', start = null, onPick, onClose }) 
             // Ne pas envoyer aussi le formulaire de la tâche (la carte est affichée dans ce formulaire) (#78).
             e.preventDefault();
             e.stopPropagation();
+            // Fermer le clavier : les boutons du bas redeviennent visibles (#81).
+            document.activeElement?.blur?.();
             search(q);
           }}
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un lieu ou coller des coordonnées" className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un lieu ou coller des coordonnées" className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-base sm:text-sm dark:border-zinc-700 dark:bg-zinc-800" />
           <button type="submit" className="rounded-md border border-zinc-200 p-1.5 dark:border-zinc-700" title="Chercher">
             <Search className="h-4 w-4" />
           </button>

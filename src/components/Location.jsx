@@ -169,7 +169,7 @@ export function LocationField({ value, url, travel = 0, travelAuto = false, star
           <label className="travel-field flex flex-wrap items-center gap-2 text-sm">
             <span className="text-zinc-600 dark:text-zinc-300">Temps de trajet</span>
             <select
-              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-base sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={Number(travel) || 0}
               onChange={(e) => onChange({ travelMinutes: Number(e.target.value) || null, travelAuto: false })}
             >

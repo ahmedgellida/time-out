@@ -875,7 +875,7 @@ function WeekFill({ days }) {
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
       <Wand2 className="h-4 w-4 shrink-0 text-indigo-500" />
       <span className="text-zinc-600 dark:text-zinc-300">Remplir la semaine :</span>
-      <select aria-label="Activité à remplir" value={cur.v} onChange={(e) => setSel(e.target.value)} className="min-w-0 max-w-[16rem] truncate rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <select aria-label="Activité à remplir" value={cur.v} onChange={(e) => setSel(e.target.value)} className="min-w-0 max-w-[16rem] truncate rounded-md border border-zinc-200 bg-white px-2 py-1 text-base sm:text-sm dark:border-zinc-800 dark:bg-zinc-900">
         {items.map((x) => (
           <option key={x.v} value={x.v}>{x.label}</option>
         ))}
@@ -1502,7 +1502,7 @@ export default function Planner({ embedded = false }) {
           {habits.length > 0 && (
             <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
               <Repeat2 className="h-3.5 w-3.5 shrink-0" />
-              <select aria-label="Événements affichés" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-sm outline-none sm:max-w-[11rem]">
+              <select aria-label="Événements affichés" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-base sm:text-sm outline-none sm:max-w-[11rem]">
                 <option value="">Événements masqués</option>
                 <option value="all">Tous les événements</option>
                 {habits.map((h) => (
