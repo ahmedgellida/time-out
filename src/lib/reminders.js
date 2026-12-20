@@ -11,6 +11,7 @@ import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
 import { eveningSummary } from './evening';
+import { directionsUrl } from './location';
 
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
@@ -112,6 +113,30 @@ export function extraAlerts(state, idx, cfg, date) {
       });
   }
 
+  // Alerte de départ (#67) : « Partez maintenant » à début − temps de trajet, pour les éléments avec lieu.
+  const depart = (key, start, travel, what, time, location, url, extra) => {
+    if (!(travel > 0) || !location) return;
+    out.push({
+      key: `${key}:depart:${travel}`,
+      min: start - travel,
+      kind: 'depart',
+      title: `🚗 Partez maintenant · ${what}`,
+      body: [`Pour arriver à ${time}`, `${fmtMinutes(travel)} de trajet`, `📍 ${location}`].join(' · '),
+      dirUrl: directionsUrl(location, url),
+      // Toucher l'alerte ouvre l'itinéraire Google Maps (lu par public/sw.js).
+      url: directionsUrl(location, url) ? `./?go=${encodeURIComponent(directionsUrl(location, url))}#/today` : './#/today',
+      ...extra,
+    });
+  };
+  for (const t of tasks) {
+    if (!t.startTime || state.activeTimer?.taskId === t.id || (idx.actualByTask?.[t.id] || 0) > 0) continue;
+    depart(`t:${t.id}:${t.startTime}`, timeToMin(t.startTime), Number(t.travelMinutes) || 0, t.title, t.startTime, t.location, t.locationUrl, { taskId: t.id });
+  }
+  for (const h of habitsForDay(state, date)) {
+    if (!h.time || hDone[h.id]?.has(date)) continue;
+    depart(`h:${h.id}:${date}`, timeToMin(h.time), Number(h.travelMinutes) || 0, h.title, h.time, h.location, h.locationUrl, { habitId: h.id });
+  }
+
   if (c.untimed !== false) {
     const loose = tasks.filter((t) => !t.startTime);
     if (loose.length) {
@@ -128,7 +153,8 @@ export function extraAlerts(state, idx, cfg, date) {
       });
     }
   }
-  return out.filter((x) => !inQuiet(c, x.min)); // heures calmes : alertes complémentaires suspendues
+  // Heures calmes : alertes complémentaires suspendues (sauf l'alerte de départ, demandée pour cet élément).
+  return out.filter((x) => x.kind === 'depart' || !inQuiet(c, x.min));
 }
 
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -397,6 +423,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
 
 /** Boutons d'une notification (tâche : Démarrer / +10 min ; habitude : Fait / +10 min). Voir public/sw.js. */
 export function notifActions(key = '') {
+  if (/:depart:\d+$/.test(key.split('|snooze|')[0])) return [{ action: 'route', title: '🧭 Itinéraire' }, { action: 'snooze', title: '+10 min' }];
   if (key.startsWith('t:') && key.split('|snooze|')[0].endsWith(END_SUFFIX)) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: '+10 min' }];
   if (key.startsWith('t:') && isNudgeKey(key)) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'later', title: '⏰ Reporter' }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: '+10 min' }];

@@ -172,6 +172,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       fill: Boolean(f.fill),
       location: (f.location || '').trim() || null,
       locationUrl: (f.location || '').trim() ? f.locationUrl || null : null,
+      travelMinutes: (f.location || '').trim() ? Number(f.travelMinutes) || null : null,
       sharedWith: habit?.sharedFrom ? [] : f.sharedWith || [],
     };
     const seriesId = multi.length ? habit?.seriesId || uid() : habit?.seriesId || null;
@@ -509,7 +510,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         </div>
         )}
 
-        <LocationField value={f.location} url={f.locationUrl} onChange={(v) => setF((x) => ({ ...x, ...v }))} />
+        <LocationField value={f.location} url={f.locationUrl} travel={f.travelMinutes} start={f.time || ''} onChange={(v) => setF((x) => ({ ...x, ...v }))} />
         <ShareWith kind="event" itemId={habit?.id} value={f.sharedWith} onChange={(v) => setF((x) => ({ ...x, sharedWith: v }))} sharedFrom={habit?.sharedFrom} />
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>

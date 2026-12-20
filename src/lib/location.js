@@ -117,3 +117,15 @@ export function knownPlaces(state, query = '', limit = 6) {
     .slice(0, limit)
     .map(({ location, locationUrl, count }) => ({ location, locationUrl, count }));
 }
+
+/** Itinéraire Google Maps vers le lieu (#67) : position du lien, sinon le nom, sinon le lien lui-même. */
+export function directionsUrl(location, url) {
+  const c = (url && parseMapsShare(url)?.coords) || coordsOf(location);
+  const name = String(location || '').trim();
+  const dest = c || (name && name !== 'Lieu Google Maps' ? name : '');
+  if (!dest) return url || null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+}
+
+/** Temps de trajet proposés (minutes). */
+export const TRAVEL_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];

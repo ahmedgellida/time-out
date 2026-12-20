@@ -36,7 +36,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
   const minMs = now.getTime() - GRACE * 60000;
   const out = [];
   const push = (key, when, title, body, url) => {
-    if (when.getTime() >= minMs) out.push({ key, fireAt: when.toISOString(), title, body: body || '', url: url || './#/today' });
+    if (when.getTime() >= minMs) out.push({ key, fireAt: when.toISOString(), title, body: body || '', url: (url || './#/today').replace(/^\.\/\?/, './&') }); // le serveur ajoute « ?n=… » devant
   };
   const hDone = doneDates(state.habitLogs);
   const announced = new Set(c.deadlineNotified || []);

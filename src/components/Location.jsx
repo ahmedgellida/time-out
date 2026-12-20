@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { TRAVEL_CHOICES, embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { useStore } from '../store/store';
 
 export { mapsUrl };
@@ -11,7 +12,7 @@ export { mapsUrl };
  * (bouton qui ouvre Maps, puis « Coller le lien » ou collage dans le champ) ; mini-carte du lieu.
  * onChange({ location, locationUrl }).
  */
-export function LocationField({ value, url, onChange }) {
+export function LocationField({ value, url, travel = 0, start = '', onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const v = value || '';
@@ -123,6 +124,25 @@ export function LocationField({ value, url, onChange }) {
             <Link2 className="h-3.5 w-3.5 shrink-0" />
             <a href={url} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">Lié à Google Maps</a>
           </p>
+        )}
+        {v.trim() && (
+          <label className="travel-field flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-zinc-600 dark:text-zinc-300">Temps de trajet</span>
+            <select
+              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              value={Number(travel) || 0}
+              onChange={(e) => onChange({ travelMinutes: Number(e.target.value) || null })}
+            >
+              {TRAVEL_CHOICES.map((m) => (
+                <option key={m} value={m}>{m ? fmtMinutes(m) : 'Aucun'}</option>
+              ))}
+            </select>
+            {Number(travel) > 0 && (
+              <span className="text-xs text-zinc-500">
+                {start ? `Alerte « Partez maintenant » à ${minToTime((timeToMin(start) - Number(travel) + 1440) % 1440)}.` : 'Indiquez une heure de début pour recevoir l’alerte de départ.'}
+              </span>
+            )}
+          </label>
         )}
         {shown && (
           <iframe

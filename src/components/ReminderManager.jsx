@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X, Navigation } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { alarmInApp, dueReminders, getLog, getReminderConfig, isNudgeKey, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
@@ -174,7 +174,18 @@ export default function ReminderManager() {
             </IconButton>
           </div>
           <div className="mt-2 flex justify-end gap-2">
-            {t.kind === 'deadline' || t.kind === 'holiday' || t.kind === 'event' ? (
+            {t.kind === 'depart' ? (
+              <>
+                <Button size="sm" onClick={() => snooze(t.key, 5)}>
+                  <Clock className="h-3.5 w-3.5" /> +5 min
+                </Button>
+                {t.dirUrl && (
+                  <a href={t.dirUrl} target="_blank" rel="noopener noreferrer" onClick={() => dismiss(t.key)} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">
+                    <Navigation className="h-3.5 w-3.5" /> Itinéraire
+                  </a>
+                )}
+              </>
+            ) : t.kind === 'deadline' || t.kind === 'holiday' || t.kind === 'event' ? (
               <Button
                 size="sm"
                 variant="primary"
