@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { ClipboardPaste, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ClipboardPaste, History, Link2, LocateFixed, MapPin, Map as MapIcon, X } from 'lucide-react';
 import { Field, cx, inputCls } from './ui';
-import { embedUrl, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { embedUrl, knownPlaces, mapsUrl, parseMapsShare, pickUrl } from '../lib/location';
+import { useStore } from '../store/store';
 
 export { mapsUrl };
 
@@ -14,6 +15,10 @@ export function LocationField({ value, url, onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const v = value || '';
+  const { state } = useStore();
+  // Lieux déjà utilisés (#66) : proposés quand le champ est vide, filtrés pendant la frappe.
+  const typing = v && !url;
+  const places = useMemo(() => (url ? [] : knownPlaces(state, typing ? v : '', 6)), [state.tasks, state.habits, v, url]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mini-carte : mise à jour après une courte pause dans la frappe.
   const [shown, setShown] = useState(() => embedUrl(v, url));
   useEffect(() => {
@@ -80,6 +85,28 @@ export function LocationField({ value, url, onChange }) {
             </button>
           )}
         </div>
+        {places.length > 0 && (
+          <div className="known-places flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500">
+              <History className="h-3 w-3" /> {typing ? 'Déjà utilisés :' : 'Lieux récents :'}
+            </span>
+            {places.map((p) => (
+              <button
+                key={p.location}
+                type="button"
+                onClick={() => {
+                  onChange({ location: p.location, locationUrl: p.locationUrl });
+                  setMsg('');
+                }}
+                title={p.locationUrl ? 'Lieu lié à Google Maps' : 'Lieu sans lien Google Maps'}
+                className="inline-flex max-w-[14rem] items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-indigo-500/10"
+              >
+                <MapPin className={cx('h-3 w-3 shrink-0', p.locationUrl ? 'text-emerald-600' : 'text-zinc-400')} />
+                <span className="truncate">{p.location}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <a href={pickUrl(v)} target="_blank" rel="noopener noreferrer" className={cx(btn, 'border-indigo-200 text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300')}>
             <MapIcon className="h-3.5 w-3.5" /> Choisir dans Google Maps

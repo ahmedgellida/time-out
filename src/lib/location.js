@@ -76,3 +76,44 @@ export function embedUrl(location, url) {
   const q = c || String(location || '').trim();
   return q ? `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed` : null;
 }
+
+const norm = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+/**
+ * Lieux déjà utilisés dans les tâches et les événements (#66) : [{ location, locationUrl, count }],
+ * les plus fréquents puis les plus récents d'abord ; filtrés par le texte saisi (sans accents ni casse).
+ */
+export function knownPlaces(state, query = '', limit = 6) {
+  const by = new Map();
+  for (const x of [...(state.tasks || []), ...(state.habits || [])]) {
+    const name = String(x.location || '').trim();
+    if (!name) continue;
+    const k = norm(name);
+    const at = x.updatedAt || 0;
+    const cur = by.get(k);
+    if (!cur) by.set(k, { location: name, locationUrl: x.locationUrl || null, count: 1, at, urlAt: x.locationUrl ? at : -1 });
+    else {
+      cur.count += 1;
+      if (at > cur.at) {
+        cur.at = at;
+        cur.location = name;
+      }
+      // Le lien Google Maps le plus récent l'emporte.
+      if (x.locationUrl && at >= cur.urlAt) {
+        cur.locationUrl = x.locationUrl;
+        cur.urlAt = at;
+      }
+    }
+  }
+  const q = norm(query);
+  return [...by.values()]
+    .filter((p) => !q || (norm(p.location).includes(q) && norm(p.location) !== q))
+    .sort((a, b) => b.count - a.count || b.at - a.at)
+    .slice(0, limit)
+    .map(({ location, locationUrl, count }) => ({ location, locationUrl, count }));
+}
