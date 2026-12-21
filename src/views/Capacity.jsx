@@ -4,7 +4,7 @@ import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
-import { commitmentLoad } from '../lib/taskAnchor';
+import { anchorOf, commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
@@ -69,6 +69,54 @@ function daysLabel(days = []) {
   if (d.join() === '5,6') return 'Week-end';
   const run = d.length >= 3 && d[d.length - 1] - d[0] === d.length - 1;
   return run ? `${WEEKDAYS[d[0]]}–${WEEKDAYS[d[d.length - 1]]}` : d.map((x) => WEEKDAYS[x]).join(', ');
+}
+
+/**
+ * Part de la semaine déjà planifiée (#110) : activités obligatoires et prières, événements, tâches prévues ;
+ * le reste est non planifié. Deux pourcentages en clair et une barre des 168 h.
+ */
+function PlannedShare({ cap, taskMin }) {
+  const W = 10080;
+  const busy = Math.min(cap.busyMin, W);
+  const events = Math.min(cap.habitMin || 0, W - busy);
+  const tasks = Math.min(taskMin, W - busy - events);
+  const planned = busy + events + tasks;
+  const pct = (m) => Math.round((m / W) * 100);
+  const plannedPct = pct(planned);
+  const parts = [
+    { key: 'busy', label: 'Activités obligatoires', min: busy, bar: 'bg-zinc-400 dark:bg-zinc-500' },
+    { key: 'events', label: 'Événements', min: events, bar: 'bg-emerald-500 dark:bg-emerald-400' },
+    { key: 'tasks', label: 'Tâches prévues', min: tasks, bar: 'bg-indigo-600 dark:bg-indigo-400' },
+    { key: 'free', label: 'Non planifié', min: W - planned, bar: 'bg-zinc-200 dark:bg-zinc-700' },
+  ];
+  return (
+    <Card className="planned-share px-4 py-3">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Temps planifié cette semaine</span>
+      <div className="mt-1.5 grid grid-cols-2 gap-3">
+        <div>
+          <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
+          <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-500 dark:text-zinc-400">{100 - plannedPct} %</div>
+          <div className="text-xs text-zinc-500">non planifié · {fmtHours(W - planned)}</div>
+        </div>
+      </div>
+      <div className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')}>
+        {parts.filter((p) => p.min > 0).map((p) => (
+          <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)} (${pct(p.min)} %)`} />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300">
+        {parts.filter((p) => p.min > 0 || p.key === 'free').map((p) => (
+          <span key={p.key} className="flex items-center gap-1.5">
+            <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
+            {p.label} <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct(p.min)} %</span>
+          </span>
+        ))}
+      </div>
+    </Card>
+  );
 }
 
 const WEEK_OPEN = 'stepstime-week-open'; // « Semaine type » entière affichée (cet appareil)
@@ -402,6 +450,10 @@ export default function Capacity() {
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
   const wk = weekDays(todayISO());
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
+  // Tâches prévues cette semaine hors activités et événements (déjà comptés dans leur temps) (#110).
+  const weekTaskMin = (state.tasks || [])
+    .filter((t) => t.date && t.date >= wk[0] && t.date <= wk[6] && t.status !== 'postponed' && !['commitment', 'habit'].includes(anchorOf(t)))
+    .reduce((n, t) => n + (Number(t.estimatedMinutes) || 0), 0);
   const T = todayISO();
 
   const hasSleep = commitments.some((c) => c.type === 'sleep');
@@ -424,6 +476,7 @@ export default function Capacity() {
       </div>
 
       <WeekSummary cap={cap} open={kpiOpen} onToggle={() => setKpiOpen((o) => !o)} />
+      <PlannedShare cap={cap} taskMin={weekTaskMin} />
 
       <div className={cx('kpi-grid grid grid-cols-2 gap-3 lg:grid-cols-4', !kpiOpen && 'max-sm:hidden')}>
         <Kpi icon={Lock} label="Obligatoire / semaine" value={fmtHours(cap.busyMin)} sub={`${Math.round((cap.busyMin / 10080) * 100)} % des 168 h`} />
