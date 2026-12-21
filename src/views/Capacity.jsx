@@ -64,6 +64,8 @@ function PhoneFold({ icon: Icon, title, summary, children }) {
   );
 }
 
+const PROT_OPEN = 'stepstime-protections-open'; // section « Jours et plages protégés » dépliée quand elle est vide (cet appareil)
+
 /** Suggestions en pastilles qui passent à la ligne (pas de défilement caché sur téléphone). */
 function QuickChips({ label, items, onPick, className }) {
   return (
@@ -328,6 +330,9 @@ export default function Capacity() {
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
+  const [protOpen, setProtOpen] = useState(() => localStorage.getItem(PROT_OPEN) === '1');
+  const toggleProt = () => setProtOpen((o) => (localStorage.setItem(PROT_OPEN, o ? '0' : '1'), !o));
+  const showProt = protections.length > 0 || protOpen;
   const sharedProt = effectiveProtections(state).filter((p) => p.shared && !p.holiday);
   const nextHoliday = effectiveProtections(state).filter((p) => p.holiday && p.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0];
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
@@ -458,8 +463,22 @@ export default function Capacity() {
                 </Button>
               }
             >
-              Jours et plages protégés ({protections.length})
+              {protections.length ? (
+                `Jours et plages protégés (${protections.length})`
+              ) : (
+                // Section vide : repliée sur une ligne (#93), dépliable.
+                <button type="button" className="prot-toggle -my-1 flex items-center gap-1.5 py-1 text-left" aria-expanded={protOpen} onClick={toggleProt}>
+                  Jours et plages protégés (0)
+                  <ChevronDown className={cx('h-4 w-4 text-zinc-400 transition-transform', protOpen && 'rotate-180')} />
+                </button>
+              )}
             </SectionTitle>
+            {!showProt && (
+              <button type="button" onClick={toggleProt} className="prot-summary -mt-1 block w-full text-left text-xs text-zinc-500">
+                Aucune plage protégée{nextHoliday ? ' · jours fériés du Maroc pris en compte' : ''} · <span className="font-medium text-indigo-600 dark:text-indigo-400">afficher</span>
+              </button>
+            )}
+            {showProt && (<>
             <p className="-mt-1 mb-3 text-xs leading-relaxed text-zinc-500">
               Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
             </p>
@@ -547,6 +566,7 @@ export default function Capacity() {
               </Card>
             )}
             <QuickChips className="protection-examples mt-3" label={protections.length ? 'Ajouter un exemple' : 'Exemples à protéger'} items={PROTECTION_PRESETS} onPick={(q) => openModal('protection', { defaults: q })} />
+            </>)}
           </div>
         </section>
 
