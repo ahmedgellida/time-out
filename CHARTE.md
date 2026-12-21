@@ -11,26 +11,25 @@ Cadran ouvert (le temps), trois marches (les étapes) et un point (l'objectif).
 - Logo complet à partir de 100 px de large ; en dessous, symbole seul (24 px minimum).
 - Marge libre autour du logo : au moins le diamètre du point.
 - Sur fond mauve : version blanche. Pas d'effet ajouté, proportions et lettrage « Time-out » conservés.
-- Icône de l'application : symbole blanc sur carré mauve uni (`public/icon-*.png`, `apple-touch-icon.png`).
+- Icône de l'application : symbole blanc sur carré violet `#5B4CE6` (`public/icon-*.png`, `apple-touch-icon.png`).
 
-## Couleurs : blanc et mauve
+## Couleurs : couleurs de base (charte v1)
 
-Le blanc structure l'écran ; le mauve attire le regard sur le temps disponible et la prochaine action.
+À la demande, l'application garde ses couleurs d'origine ; le blanc et mauve de la charte v2 n'est pas appliqué.
 
-| Nom | Couleur | Classe Tailwind | Usage |
+| Rôle | Couleur | Classe Tailwind | Usage |
 |---|---|---|---|
-| Blanc | `#FFFFFF` | `white` | fond principal (page, cartes) |
-| Brume | `#F6F0FC` | `indigo-50` | fond des cartes d'accent, sélection |
-| Lilas | `#DEC8F7` | `indigo-200` | repères et tracés |
-| Mauve | `#7942BC` | `indigo-600` | logo, boutons, élément actif |
-| Mauve foncé | `#65359F` | `indigo-700` | survol et appui des boutons |
-| Prune | `#301C45` | `zinc-900` / `indigo-950` | titres et texte ; surfaces en mode sombre |
-| Texte secondaire | `#6B567E` | `zinc-500` | sous-titres, légendes |
-| Filets | `#E9DDF5` | `zinc-200` | bordures, séparateurs |
+| Primaire | `#5B4CE6` | `indigo-600` | boutons, élément actif, logo, icônes |
+| Primaire foncé | `#4839C8` | `indigo-700` | survol et appui |
+| Primaire doux | `#F1EFFD` | `indigo-50` | fonds d'accent, sélection |
+| Texte | `#111827` | `zinc-900` | titres et texte ; surfaces en mode sombre |
+| Texte secondaire | `#6B7280` | `zinc-500` | légendes |
+| Filets | `#E3E6EE` | `zinc-200` | bordures |
+| Fond clair | `#F8F9FC` | `zinc-50` | fond de page |
+| Fond sombre | `#0F1117` | `zinc-950` | fond de page en mode sombre |
 
-`indigo` et `zinc` sont redéfinis dans `tailwind.config.js` : les classes existantes suivent la charte.
-Contrastes : prune sur blanc 15,2:1 · blanc sur mauve 6,3:1 · mauve sur brume 5,7:1. Sur lilas, écrire en prune.
-Couleurs d'état conservées : vert (événements, compte à rebours Time-Out), ambre (attention), rouge (erreur).
+Couleurs d'état : vert `#10B981` (événements, compte à rebours Time-Out), ambre `#F59E0B`, bleu `#3B82F6`, rouge (erreur).
+Couleurs de la charte v2, pour mémoire : mauve `#7942BC`, prune `#301C45`, brume `#F6F0FC`, lilas `#DEC8F7`.
 
 ## Typographie : DM Sans
 
@@ -40,5 +39,5 @@ Tailles de référence (maquette 390 px) : durée 49 px · titre 32 · section 2
 ## Interface
 
 - Une action par carte : nommer la tâche, préciser sa durée, montrer le temps qui restera libre.
-- Bouton principal : texte en gras, mauve ; rayon des boutons et champs 12 px (`rounded-lg`), cartes 19 px (`rounded-xl`).
+- Bouton principal : texte en gras, violet ; rayon des boutons et champs 12 px (`rounded-lg`), cartes 19 px (`rounded-xl`).
 - Pictogrammes : 24 px, trait de 2 px, bouts arrondis (lucide-react suit ces règles).

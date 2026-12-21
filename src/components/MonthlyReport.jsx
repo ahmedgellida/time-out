@@ -23,7 +23,7 @@ function Heatmap({ m }) {
   const T = todayISO();
   const offset = (parseISO(m.first).getDay() + 6) % 7;
   const max = Math.max(0, ...Object.values(m.byDay));
-  const shade = (min) => (!min ? '#F4EEFA' : min >= max * 0.75 ? '#65359F' : min >= max * 0.5 ? '#7942BC' : min >= max * 0.25 ? '#C6A5EE' : '#EEE3FA');
+  const shade = (min) => (!min ? '#F1F3F8' : min >= max * 0.75 ? '#4839C8' : min >= max * 0.5 ? '#5B4CE6' : min >= max * 0.25 ? '#AA9FF3' : '#E4E0FC');
   const cells = [...Array(offset).fill(null), ...Array.from({ length: m.days }, (_, i) => addDays(m.first, i))];
   return (
     <div style={{ width: 230 }}>

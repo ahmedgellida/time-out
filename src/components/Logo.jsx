@@ -16,7 +16,7 @@ export function LogoGlyph({ className = 'h-4 w-4' }) {
 
 export default function LogoMark({ size = 'h-8 w-8', glyph = 'h-[18px] w-[18px]' }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-[28%] bg-[#7942BC] text-white shadow-sm shadow-indigo-600/30 ${size}`}>
+    <span className={`flex shrink-0 items-center justify-center rounded-[28%] bg-gradient-to-br from-[#6F61EA] to-[#4839C8] text-white shadow-sm shadow-indigo-600/30 ${size}`}>
       <LogoGlyph className={glyph} />
     </span>
   );
