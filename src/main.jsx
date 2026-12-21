@@ -13,7 +13,7 @@ import './lib/install';
 // Mode hors connexion / installation : uniquement quand l'app est servie en HTTPS (ou localhost).
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
     // Style des alertes (vibration, maintien à l'écran) transmis au service worker.
     import('./lib/reminders').then((m) => m.shareNotifPrefs()).catch(() => {});
   });

@@ -22,6 +22,7 @@ import CalendarExportModal from './components/CalendarExportModal';
 import RescheduleModal from './components/RescheduleModal';
 import RescheduleBanner from './components/RescheduleBanner';
 import ReportBanner from './components/ReportBanner';
+import UpdateBanner from './components/UpdateBanner';
 import ProtectionFormModal from './components/ProtectionFormModal';
 import SplitModal from './components/SplitModal';
 import EstimateModal from './components/EstimateModal';
@@ -167,6 +168,7 @@ export default function App() {
             <div className="-mx-3 mb-2 max-w-sm lg:hidden">
               <InstallApp />
             </div>
+            <UpdateBanner />
             <AutoFillBanner />
             <AlertStack>
               <AlertsBanner />
