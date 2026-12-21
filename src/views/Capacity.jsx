@@ -9,15 +9,7 @@ import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
-import { Badge, Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
-
-const QUICK = [
-  { title: 'Sommeil', type: 'sleep', days: [0, 1, 2, 3, 4, 5, 6], start: '23:00', end: '07:00' },
-  { title: 'Travail', type: 'work', days: [0, 1, 2, 3, 4], start: '08:30', end: '17:30' },
-  { title: 'Trajet', type: 'commute', days: [0, 1, 2, 3, 4], start: '07:45', end: '08:30' },
-  { title: 'Repas', type: 'meals', days: [0, 1, 2, 3, 4, 5, 6], start: '12:30', end: '13:30' },
-  { title: 'Temps en famille', type: 'family', days: [0, 1, 2, 3, 4, 5, 6], start: '19:30', end: '21:00' },
-];
+import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 function Kpi({ icon: Icon, label, value, sub }) {
   return (
@@ -489,7 +481,6 @@ export default function Capacity() {
           ) : (
             <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
           )}
-          <QuickChips className="quick-commitments mt-3" label="Ajout rapide" items={QUICK} onPick={(q) => openModal('commitment', { defaults: q })} />
 
           {/* Jours et plages protégés */}
           <div className="mt-6 sm:mt-8">
