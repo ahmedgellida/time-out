@@ -24,43 +24,6 @@ function Kpi({ icon: Icon, label, value, sub }) {
   );
 }
 
-/**
- * Résumé de la semaine en une ligne (#94) : barre des 168 h (obligatoire, pour les objectifs, reste libre)
- * avec les valeurs en clair. Sur téléphone, « Détails » affiche les cartes de chiffres.
- */
-function WeekSummary({ cap, open, onToggle }) {
-  const W = 10080;
-  const goal = Math.min(cap.goalMin, cap.freeMin);
-  const parts = [
-    { key: 'busy', label: 'Obligatoire', min: cap.busyMin, bar: 'bg-zinc-400 dark:bg-zinc-500' },
-    { key: 'goal', label: 'Objectifs', min: goal, bar: 'bg-indigo-600 dark:bg-indigo-400' },
-    { key: 'free', label: 'Reste libre', min: Math.max(0, cap.freeMin - goal), bar: 'bg-emerald-500/70 dark:bg-emerald-400/60' },
-  ];
-  return (
-    <Card className="week-summary px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Cette semaine · 168 h</span>
-        <button type="button" onClick={onToggle} aria-expanded={open} className="kpi-toggle flex items-center gap-0.5 text-xs font-medium text-indigo-600 sm:hidden dark:text-indigo-400">
-          Détails <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
-        </button>
-      </div>
-      <div className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${fmtHours(p.min)}`).join(', ')}>
-        {parts.filter((p) => p.min > 0).map((p) => (
-          <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)}`} />
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300">
-        {parts.map((p) => (
-          <span key={p.key} className="flex items-center gap-1.5">
-            <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
-            {p.label} <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{fmtHours(p.min)}</span>
-          </span>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
 /** Jours en clair : « Tous les jours », « Lun–Ven », « Week-end », « Lun–Jeu », sinon « Ven, Dim ». */
 function daysLabel(days = []) {
   const d = [...new Set(days)].sort((a, b) => a - b);
@@ -75,7 +38,7 @@ function daysLabel(days = []) {
  * Part de la semaine déjà planifiée (#110) : activités obligatoires et prières, événements, tâches prévues ;
  * le reste est non planifié. Deux pourcentages en clair et une barre des 168 h.
  */
-function PlannedShare({ cap, taskMin }) {
+function PlannedShare({ cap, taskMin, open, onToggle }) {
   const W = 10080;
   const busy = Math.min(cap.busyMin, W);
   const events = Math.min(cap.habitMin || 0, W - busy);
@@ -91,7 +54,12 @@ function PlannedShare({ cap, taskMin }) {
   ];
   return (
     <Card className="planned-share px-4 py-3">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Temps planifié cette semaine</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Temps planifié cette semaine</span>
+        <button type="button" onClick={onToggle} aria-expanded={open} className="kpi-toggle flex items-center gap-0.5 text-xs font-medium text-indigo-600 sm:hidden dark:text-indigo-400">
+          Détails <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
+        </button>
+      </div>
       <div className="mt-1.5 grid grid-cols-2 gap-3">
         <div>
           <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
@@ -475,8 +443,7 @@ export default function Capacity() {
         </div>
       </div>
 
-      <WeekSummary cap={cap} open={kpiOpen} onToggle={() => setKpiOpen((o) => !o)} />
-      <PlannedShare cap={cap} taskMin={weekTaskMin} />
+      <PlannedShare cap={cap} taskMin={weekTaskMin} open={kpiOpen} onToggle={() => setKpiOpen((o) => !o)} />
 
       <div className={cx('kpi-grid grid grid-cols-2 gap-3 lg:grid-cols-4', !kpiOpen && 'max-sm:hidden')}>
         <Kpi icon={Lock} label="Obligatoire / semaine" value={fmtHours(cap.busyMin)} sub={`${Math.round((cap.busyMin / 10080) * 100)} % des 168 h`} />
