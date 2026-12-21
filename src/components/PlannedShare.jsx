@@ -1,6 +1,9 @@
 import { anchorOf } from '../lib/taskAnchor';
 import { fmtHours } from '../lib/dates';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Card, cx } from './ui';
+import TileDetail from './TileDetail';
 
 /** Minutes des tâches datées entre from et to, hors reportées et hors tâches rattachées (déjà comptées) (#110). */
 export function plannedTaskMinutes(tasks = [], from, to = from) {
@@ -13,8 +16,10 @@ export function plannedTaskMinutes(tasks = [], from, to = from) {
  * Part du temps déjà planifiée (#110, #112, #113) : activités obligatoires et prières, événements, tâches prévues ;
  * le reste est non planifié. Deux pourcentages en clair, une barre et une case par couleur.
  * total : 10080 min pour une semaine, 1440 pour un jour.
+ * details (facultatif) : { busy, events, tasks, free } → chaque case devient un bouton qui ouvre son récapitulatif.
  */
-export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, total = 10080, title, className }) {
+export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, total = 10080, title, className, details }) {
+  const [open, setOpen] = useState(null);
   const W = total;
   const busy = Math.min(busyMin, W);
   const events = Math.min(habitMin, W - busy);
@@ -47,19 +52,33 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
         ))}
       </div>
       <div className="share-tiles mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {parts.map((p) => (
-          <div key={p.key} className="share-tile rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
-              <span className="truncate">{p.label}</span>
-            </div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tabular-nums">{fmtHours(p.min)}</span>
-              <span className="text-xs tabular-nums text-zinc-500">{pct(p.min)} %</span>
-            </div>
-          </div>
-        ))}
+        {parts.map((p) => {
+          const Tag = details ? 'button' : 'div';
+          const active = open === p.key;
+          return (
+            <Tag
+              key={p.key}
+              {...(details ? { type: 'button', onClick: () => setOpen(active ? null : p.key), 'aria-expanded': active } : {})}
+              className={cx(
+                'share-tile rounded-lg bg-zinc-50 px-3 py-2 text-left dark:bg-zinc-800/60',
+                details && 'transition hover:bg-zinc-100 active:scale-[0.98] dark:hover:bg-zinc-800',
+                active && 'ring-2 ring-indigo-500 dark:ring-indigo-400'
+              )}
+            >
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+                <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
+                <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                {details && <ChevronDown className={cx('h-3.5 w-3.5 shrink-0 transition-transform', active && 'rotate-180')} />}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-lg font-semibold tabular-nums">{fmtHours(p.min)}</span>
+                <span className="text-xs tabular-nums text-zinc-500">{pct(p.min)} %</span>
+              </div>
+            </Tag>
+          );
+        })}
       </div>
+      {details && open && <TileDetail title={parts.find((p) => p.key === open).label} detail={details[open]} onClose={() => setOpen(null)} />}
     </Card>
   );
 }

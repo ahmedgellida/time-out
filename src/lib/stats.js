@@ -128,6 +128,7 @@ export function periodStats(state, idx, first, last, today = todayISO()) {
     total, byGoal, byDay, byWeekday, habitByGoal,
     activeDays: Object.keys(byDay).length,
     tasksDone: done.length,
+    doneTasks: done,
     doneByGoal,
     due: due.length,
     dueDone,
