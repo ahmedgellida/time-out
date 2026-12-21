@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
-import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -104,28 +103,6 @@ function daysLabel(days = []) {
 }
 
 const PROT_OPEN = 'stepstime-protections-open'; // section « Jours et plages protégés » dépliée quand elle est vide (cet appareil)
-
-/** Suggestions en pastilles qui passent à la ligne (pas de défilement caché sur téléphone). */
-function QuickChips({ label, items, onPick, className }) {
-  return (
-    <div className={className}>
-      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{label}</div>
-      <div className="flex flex-wrap gap-2">
-        {items.map((q) => (
-          <button
-            key={q.title}
-            type="button"
-            onClick={() => onPick(q)}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
-          >
-            <Plus className="h-3 w-3" /> {q.title}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 
 /** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
 function DayTimeline({ day, commitments, settings }) {
@@ -594,7 +571,6 @@ export default function Capacity() {
                 })}
               </Card>
             )}
-            <QuickChips className="protection-examples mt-3" label={protections.length ? 'Ajouter un exemple' : 'Exemples à protéger'} items={PROTECTION_PRESETS} onPick={(q) => openModal('protection', { defaults: q })} />
             </>)}
           </div>
         </section>
