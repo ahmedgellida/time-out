@@ -526,46 +526,31 @@ export default function Capacity() {
                 {protections.map((p) => {
                   const past = p.kind === 'dates' && (p.to || p.from) < T;
                   return (
-                    <div key={p.id} className={cx('flex flex-wrap items-center gap-3 px-4 py-2.5', past && 'opacity-50')}>
+                    <div key={p.id} className={cx('protection-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4', past && 'opacity-50')}>
                       <span
-                        className="h-8 w-1.5 shrink-0 rounded-full text-indigo-500"
+                        className="w-1 shrink-0 self-stretch rounded-full text-indigo-500"
                         style={{ background: 'repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px)' }}
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">{p.title}</div>
-                        <div className="mt-0.5 text-xs tabular-nums text-zinc-500">
-                          {p.allDay ? 'Journée entière' : `${p.start} – ${p.end}${timeToMin(p.end) <= timeToMin(p.start) ? ' (+1 j)' : ''}`}
-                          {p.kind === 'dates' &&
-                            ` · ${p.to && p.to !== p.from ? `du ${fmtDate(p.from)} au ${fmtDate(p.to)}` : `le ${fmtDate(p.from)}`}${past ? ' (passé)' : ''}`}
+                      <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('protection', { protection: p })}>
+                        <div className="truncate text-sm font-medium">{p.title}</div>
+                        <div className="text-xs leading-snug text-zinc-500">
+                          {[
+                            p.allDay ? 'Journée entière' : `${p.start}–${p.end}${timeToMin(p.end) <= timeToMin(p.start) ? ' (+1 j)' : ''}`,
+                            p.kind === 'weekly' && daysLabel(p.days),
+                            p.kind === 'dates' && `${p.to && p.to !== p.from ? `du ${fmtDate(p.from, { day: 'numeric', month: 'short' })} au ${fmtDate(p.to, { day: 'numeric', month: 'short' })}` : `le ${fmtDate(p.from, { day: 'numeric', month: 'short' })}`}${past ? ' (passé)' : ''}`,
+                          ].filter(Boolean).join(' · ')}
                         </div>
-                      </div>
-                      {p.kind === 'weekly' && (
-                        <div className="order-last flex w-full gap-0.5 pl-[18px] sm:order-none sm:w-auto sm:pl-0">
-                          {WEEKDAYS.map((d, i) => (
-                            <span
-                              key={d}
-                              className={cx(
-                                'flex h-6 w-7 items-center justify-center rounded text-[10px] font-medium',
-                                p.days?.includes(i) ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
-                              )}
-                            >
-                              {d.slice(0, 2)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <div className="flex">
-                        <IconButton title="Modifier" onClick={() => openModal('protection', { protection: p })}>
-                          <Pencil />
-                        </IconButton>
-                        <IconButton
-                          title="Supprimer"
-                          className="hover:!text-red-600"
-                          onClick={() => window.confirm(`Supprimer « ${p.title} » ?`) && actions.deleteProtection(p.id)}
-                        >
-                          <Trash2 />
-                        </IconButton>
-                      </div>
+                      </button>
+                      <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('protection', { protection: p })}>
+                        <Pencil />
+                      </IconButton>
+                      <IconButton
+                        title="Supprimer"
+                        className="-ml-1 shrink-0 hover:!text-red-600"
+                        onClick={() => window.confirm(`Supprimer « ${p.title} » ?`) && actions.deleteProtection(p.id)}
+                      >
+                        <Trash2 />
+                      </IconButton>
                     </div>
                   );
                 })}
