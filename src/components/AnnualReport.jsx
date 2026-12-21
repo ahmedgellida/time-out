@@ -20,7 +20,7 @@ function YearHeatmap({ y }) {
   const start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
   const weeks = Math.ceil((((parseISO(`${y.year}-12-31`) - parseISO(start)) / 86400000) + 1) / 7);
   const max = Math.max(0, ...Object.values(y.byDay));
-  const shade = (min) => (!min ? '#F1F3F8' : min >= max * 0.75 ? '#4839C8' : min >= max * 0.5 ? '#5B4CE6' : min >= max * 0.25 ? '#AA9FF3' : '#E4E0FC');
+  const shade = (min) => (!min ? '#F4EEFA' : min >= max * 0.75 ? '#65359F' : min >= max * 0.5 ? '#7942BC' : min >= max * 0.25 ? '#C6A5EE' : '#EEE3FA');
   const cols = Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   return (
     <div>
@@ -61,7 +61,7 @@ function YearHeatmap({ y }) {
       </div>
       <div className="mt-1 flex items-center justify-end gap-1 text-[7.5px] text-zinc-500">
         Moins
-        {['#F1F3F8', '#E4E0FC', '#AA9FF3', '#5B4CE6', '#4839C8'].map((c) => (
+        {['#F4EEFA', '#EEE3FA', '#C6A5EE', '#7942BC', '#65359F'].map((c) => (
           <span key={c} style={{ width: CELL, height: CELL, borderRadius: 2, background: c, display: 'inline-block' }} />
         ))}
         Plus

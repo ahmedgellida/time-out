@@ -1,12 +1,12 @@
-// Polices de la charte, intégrées à l'application (hors ligne, sans service externe) :
-// Inter pour le texte, Plus Jakarta Sans pour les titres. Jeu « latin » seulement (français compris).
-import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import jakarta from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
+// Police de la charte Time-out : DM Sans Regular (400) et Bold (700), intégrée à l'application
+// (hors ligne, sans service externe). Licence SIL Open Font License 1.1 : src/assets/fonts/OFL.txt.
+import regular from './assets/fonts/DMSans_400Regular.ttf?url';
+import bold from './assets/fonts/DMSans_700Bold.ttf?url';
 
-const face = (family, src) =>
-  `@font-face{font-family:'${family}';font-style:normal;font-display:swap;font-weight:200 900;src:url(${src}) format('woff2-variations'),url(${src}) format('woff2');}`;
+const face = (weight, src) => `@font-face{font-family:'DM Sans';font-style:normal;font-display:swap;font-weight:${weight};src:url(${src}) format('truetype');}`;
 
 const style = document.createElement('style');
 style.id = 'stepstime-fonts';
-style.textContent = face('Inter Variable', inter) + face('Plus Jakarta Sans Variable', jakarta);
+// 400 sert aussi pour 300-500, 700 pour 600-900 (le navigateur prend la graisse la plus proche).
+style.textContent = face(400, regular) + face(700, bold);
 document.head.appendChild(style);

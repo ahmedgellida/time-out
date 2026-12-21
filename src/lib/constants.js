@@ -1,7 +1,7 @@
 // Libellés, couleurs et classes Tailwind (écrites en toutes lettres pour être détectées au build).
 
 export const CATEGORIES = {
-  work: { label: 'Travail', color: '#5B4CE6', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
+  work: { label: 'Travail', color: '#7942BC', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
   personal: { label: 'Personnel', color: '#DB2777', badge: 'bg-pink-50 text-pink-700 ring-pink-200 dark:bg-pink-500/10 dark:text-pink-300 dark:ring-pink-500/30' },
   finance: { label: 'Finance', color: '#3B82F6', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30' },
   health: { label: 'Santé', color: '#10B981', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' },

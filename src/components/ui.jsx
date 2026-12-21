@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 export const cx = (...a) => a.filter(Boolean).join(' ');
 
 const VARIANTS = {
-  primary: 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-700 disabled:opacity-50',
+  primary: 'bg-indigo-600 font-bold text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-700 disabled:opacity-50',
   secondary:
     'border border-zinc-200 bg-white text-zinc-700 shadow-sm hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800',
   ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',

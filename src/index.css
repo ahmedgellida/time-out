@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
-/* Charte : titres en Plus Jakarta Sans, texte en Inter (voir CHARTE.md). */
+/* Charte Time-out : DM Sans partout, titres en gras (voir CHARTE.md). */
 @layer base {
   h1, h2, h3, .font-display { font-family: theme('fontFamily.display'); word-spacing: 0.06em; }
   h1 { letter-spacing: -0.015em; }
 }
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
 }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { @apply rounded-full bg-zinc-300 dark:bg-zinc-700; border: 3px solid transparent; background-clip: padding-box; }
