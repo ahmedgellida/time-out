@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const ORDER_KEY = 'stepstime-events-order';
 const defaultOrder = () => localStorage.getItem(ORDER_KEY) || (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches ? 'date' : 'category');
@@ -14,8 +14,8 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { confirmHoliday, holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
-import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
+import { confirmHoliday, holidayList, holidayPauses, religiousSupported } from '../lib/holidays';
+import { Button, Card, EmptyState, IconButton, SectionTitle, cx, inputCls } from '../components/ui';
 import { SharedBadge } from '../components/Share';
 import { LocationLink, TravelBadge } from '../components/Location';
 
@@ -382,58 +382,31 @@ export function HolidaysEditor({ value, onChange, settings }) {
 }
 
 /** Périodes communes à toutes les routines (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
-function SharedPausesModal({ onClose }) {
+/** Périodes communes (vacances, voyage…) : affichées dans Paramètres → Planification (#107). */
+export function SharedPeriodsSettings() {
   const { state, actions } = useStore();
-  const { openModal } = useUI();
-  const [pauses, setPauses] = useState(() => (state.settings.habitPauses || []).map((p) => ({ ...p })));
-  const [error, setError] = useState('');
+  const saved = state.settings.habitPauses || [];
+  const [pauses, setPauses] = useState(() => saved.map((p) => ({ ...p })));
   const optedOut = (state.habits || []).filter((h) => !h.archived && h.useSharedPauses === false);
-  const save = () => {
-    const bad = pausesError(pauses);
-    if (bad) return setError(bad);
-    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)) });
-    onClose();
-  };
+  const bad = pausesError(pauses);
+  const changed = JSON.stringify(cleanPauses(pauses)) !== JSON.stringify(cleanPauses(saved));
+  // Enregistrement automatique dès que les périodes sont complètes (le bouton « Enregistrer » de Paramètres ne les concerne pas).
+  useEffect(() => {
+    if (changed && !bad) actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)) });
+  }, [pauses]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Périodes communes (routines et tâches)"
-      footer={
-        <>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" onClick={save}>
-            Enregistrer
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <p className="text-sm text-zinc-500">
-          Vacances, voyage, jours fériés… : pendant ces périodes, aucune routine n'est proposée ni rappelée et les séries ne sont pas cassées (les événements datés — anniversaires, déclarations… — restent maintenus). Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
-        </p>
-        <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
-        {/* Jours fériés : réglés dans Paramètres → Planification (#105) */}
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            openModal('settings', { section: 'planning' });
-          }}
-          className="holidays-link flex w-full items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-left text-sm dark:border-zinc-800"
-        >
-          <span>
-            <span className="font-medium">Jours fériés du Maroc</span>
-            <span className="block text-xs text-zinc-500">{holidaysOf(state.settings).enabled ? 'Pris en compte' : 'Non pris en compte'} · réglés dans Paramètres → Planification</span>
-          </span>
-          <span className="text-indigo-600 dark:text-indigo-400">›</span>
-        </button>
-        {optedOut.length > 0 && (
-          <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
-        )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-      </div>
-    </Modal>
+    <div className="shared-periods-settings space-y-3">
+      <p className="text-xs text-zinc-500">
+        Vacances, voyage… : pendant ces périodes, aucune routine n'est proposée ni rappelée et les séries ne sont pas cassées (les événements datés restent maintenus). Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche.
+      </p>
+      <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
+      {optedOut.length > 0 && <p className="text-xs text-zinc-500">Non concernés (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>}
+      {bad ? (
+        <p className="text-xs text-amber-600 dark:text-amber-400">Non enregistré : {bad}</p>
+      ) : (
+        pauses.length > 0 && <p className="periods-saved text-xs text-emerald-600 dark:text-emerald-400">Enregistré automatiquement.</p>
+      )}
+    </div>
   );
 }
 
@@ -489,7 +462,6 @@ export default function Habits() {
   const { state, actions } = useStore();
   const { openModal } = useUI();
   const [showArchived, setShowArchived] = useState(false);
-  const [sharedOpen, setSharedOpen] = useState(false);
   const [cat, setCat] = useState('all');
   // Ordre d'affichage : prochaines dates en premier (téléphone par défaut) ou par catégorie.
   const [order, setOrderState] = useState(defaultOrder);
@@ -556,7 +528,7 @@ export default function Habits() {
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => setSharedOpen(true)} title="Périodes sans routines (vacances, voyage…)">
+          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('settings', { section: 'planning' })} title="Périodes sans routines (vacances, voyage…)">
             <CalendarOff className="h-4 w-4" /> Périodes communes{own.length ? ` (${own.length})` : ''}
           </Button>
           <Button variant="primary" className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('habit', cat !== 'all' ? { defaults: { category: cat } } : undefined)}>
@@ -583,7 +555,6 @@ export default function Habits() {
           </p>
         )
       )}
-      {sharedOpen && <SharedPausesModal onClose={() => setSharedOpen(false)} />}
 
       <Upcoming habits={active} religion={religion} />
 

@@ -9,7 +9,7 @@ import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { holidaysOf } from '../lib/holidays';
-import { HolidaysEditor } from './Habits';
+import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 function Kpi({ icon: Icon, label, value, sub }) {
@@ -375,6 +375,10 @@ export function PlanningSettings() {
             </Field>
           </div>
       <div className="space-y-2">
+        <h4 className="text-sm font-semibold">Vacances et voyages (périodes communes)</h4>
+        <SharedPeriodsSettings />
+      </div>
+      <div className="space-y-2">
         <h4 className="text-sm font-semibold">Jours fériés</h4>
         <HolidaysEditor value={holidaysOf(settings)} onChange={(holidays) => actions.updateSettings({ holidays })} settings={settings} />
       </div>
@@ -524,9 +528,9 @@ export default function Capacity() {
               <div className="shared-periods mb-3 rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2 dark:border-zinc-800">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Périodes communes</span>
-                  <a href="#/habits" className="shrink-0 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                  <button type="button" onClick={() => openModal('settings', { section: 'planning' })} className="shrink-0 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                     Modifier ›
-                  </a>
+                  </button>
                 </div>
                 <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {nextHoliday && (
