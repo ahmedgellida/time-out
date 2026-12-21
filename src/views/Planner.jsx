@@ -4,14 +4,15 @@ import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, Calendar
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
-import { commitmentRangeLabel, commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
+import { commitmentRangeLabel, commitmentsForDay, effectiveProtections, protectedIntervals, weeklyCapacity } from '../lib/capacity';
+import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
 import { anchorDayLoad, anchorOf, anchorPeriod, fillAllowed, fillAnchor, fillAnchorDays, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
 import { isTouchDragging, setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
-import { datedEventsByDate, dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
+import { datedEventsByDate, dayHabits, effectiveHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
 import { eventEmoji } from '../lib/events';
 import { holidayList, holidaysOf } from '../lib/holidays';
 import { CheckButton } from '../components/HabitCheck';
@@ -632,6 +633,19 @@ const DayStrip = forwardRef(function DayStrip({ date, sel = date, onPick, sticky
   );
 });
 
+/** Part du jour déjà planifiée, même encadré que Solde-time (#113). */
+function DayShare({ date }) {
+  const { state } = useStore();
+  const day = useMemo(
+    () => weeklyCapacity(state.commitments || [], state.settings, date, effectiveProtections(state), effectiveHabits(state)).days.find((x) => x.date === date),
+    [state, date],
+  );
+  if (!day) return null;
+  const T = todayISO();
+  const title = date === T ? "Temps planifié aujourd'hui" : date === addDays(T, 1) ? 'Temps planifié demain' : `Temps planifié · ${fmtDate(date)}`;
+  return <PlannedShare className="day-share" title={title} total={1440} busyMin={day.busyMin} habitMin={day.habitMin} taskMin={plannedTaskMinutes(state.tasks, date)} />;
+}
+
 function DayView({ date }) {
   const { state, actions } = useStore();
   const { openModal } = useUI();
@@ -708,6 +722,7 @@ function DayView({ date }) {
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
       <ProtectedChips date={date} />
+      <DayShare date={date} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
         <span>{tasks.length} tâche(s)</span>
         <span>Charge planifiée : <span className="font-medium text-zinc-700 dark:text-zinc-300">{fmtMinutes(planned)}</span></span>

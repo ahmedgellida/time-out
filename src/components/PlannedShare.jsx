@@ -1,0 +1,65 @@
+import { anchorOf } from '../lib/taskAnchor';
+import { fmtHours } from '../lib/dates';
+import { Card, cx } from './ui';
+
+/** Minutes des tâches datées entre from et to, hors reportées et hors tâches rattachées (déjà comptées) (#110). */
+export function plannedTaskMinutes(tasks = [], from, to = from) {
+  return tasks
+    .filter((t) => t.date && t.date >= from && t.date <= to && t.status !== 'postponed' && !['commitment', 'habit'].includes(anchorOf(t)))
+    .reduce((n, t) => n + (Number(t.estimatedMinutes) || 0), 0);
+}
+
+/**
+ * Part du temps déjà planifiée (#110, #112, #113) : activités obligatoires et prières, événements, tâches prévues ;
+ * le reste est non planifié. Deux pourcentages en clair, une barre et une case par couleur.
+ * total : 10080 min pour une semaine, 1440 pour un jour.
+ */
+export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, total = 10080, title, className }) {
+  const W = total;
+  const busy = Math.min(busyMin, W);
+  const events = Math.min(habitMin, W - busy);
+  const tasks = Math.min(taskMin, W - busy - events);
+  const planned = busy + events + tasks;
+  const pct = (m) => Math.round((m / W) * 100);
+  const plannedPct = pct(planned);
+  const parts = [
+    { key: 'busy', label: 'Activités obligatoires', min: busy, bar: 'bg-zinc-400 dark:bg-zinc-500' },
+    { key: 'events', label: 'Événements', min: events, bar: 'bg-emerald-500 dark:bg-emerald-400' },
+    { key: 'tasks', label: 'Tâches prévues', min: tasks, bar: 'bg-indigo-600 dark:bg-indigo-400' },
+    { key: 'free', label: 'Non planifié', min: W - planned, bar: 'bg-zinc-200 dark:bg-zinc-700' },
+  ];
+  return (
+    <Card className={cx('planned-share px-4 py-3', className)}>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
+      <div className="mt-1.5 grid grid-cols-2 gap-3">
+        <div>
+          <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
+          <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-500 dark:text-zinc-400">{100 - plannedPct} %</div>
+          <div className="text-xs text-zinc-500">non planifié · {fmtHours(W - planned)}</div>
+        </div>
+      </div>
+      <div className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')}>
+        {parts.filter((p) => p.min > 0).map((p) => (
+          <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)} (${pct(p.min)} %)`} />
+        ))}
+      </div>
+      <div className="share-tiles mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {parts.map((p) => (
+          <div key={p.key} className="share-tile rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60">
+            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
+              <span className="truncate">{p.label}</span>
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-semibold tabular-nums">{fmtHours(p.min)}</span>
+              <span className="text-xs tabular-nums text-zinc-500">{pct(p.min)} %</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
