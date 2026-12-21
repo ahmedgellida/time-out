@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarRange, ChevronDown, Lock, Moon, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
@@ -12,7 +12,7 @@ import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
 import MonthKpis from '../components/MonthKpis';
-import TimeOutCountdown from '../components/TimeOutCountdown';
+import TimeOutCountdown, { lastPlannedTask } from '../components/TimeOutCountdown';
 import { weekShareDetails } from '../lib/shareDetails';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
@@ -359,6 +359,26 @@ export default function Capacity() {
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   // Tâches prévues cette semaine hors activités et événements (déjà comptés dans leur temps) (#110).
   const weekTaskMin = plannedTaskMinutes(state.tasks, wk[0], wk[6]);
+  // Temps planifié d'aujourd'hui jusqu'au jour de la dernière tâche planifiée (même horizon que Time-Out) ;
+  // sans tâche à venir, la semaine en cours.
+  const horizon = useMemo(() => {
+    const T0 = todayISO();
+    const last = lastPlannedTask(state.tasks);
+    const to = last && last.task.date >= T0 ? last.task.date : null;
+    if (!to) return { from: wk[0], to: wk[6], cap, taskMin: weekTaskMin, title: 'Temps planifié cette semaine' };
+    const days = [];
+    for (let ref = T0; ref <= to; ref = addDays(ref, 7)) {
+      const c = weeklyCapacity(commitments, settings, ref, effectiveProtections(state), effectiveHabits(state));
+      for (const d of c.days) if (d.date >= T0 && d.date <= to && !days.some((x) => x.date === d.date)) days.push(d);
+    }
+    const lastWeek = weeklyCapacity(commitments, settings, to, effectiveProtections(state), effectiveHabits(state));
+    for (const d of lastWeek.days) if (d.date >= T0 && d.date <= to && !days.some((x) => x.date === d.date)) days.push(d);
+    days.sort((a, b) => a.date.localeCompare(b.date));
+    const sum = (k) => days.reduce((s, d) => s + d[k], 0);
+    const range = { days, busyMin: sum('busyMin'), habitMin: sum('habitMin') };
+    const label = to === T0 ? "aujourd'hui" : `jusqu'au ${fmtDate(to, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+    return { from: T0, to, cap: range, taskMin: plannedTaskMinutes(state.tasks, T0, to), total: days.length * 1440, title: `Temps planifié ${label}` };
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const T = todayISO();
 
   const hasSleep = commitments.some((c) => c.type === 'sleep');
@@ -373,7 +393,15 @@ export default function Capacity() {
         </p>
       </div>
 
-      <PlannedShare title="Temps planifié cette semaine" busyMin={cap.busyMin} habitMin={cap.habitMin} taskMin={weekTaskMin} details={weekShareDetails(state, cap, wk[0], wk[6])} aside={<TimeOutCountdown tasks={state.tasks} />} />
+      <PlannedShare
+        title={horizon.title}
+        total={horizon.total || 10080}
+        busyMin={horizon.cap.busyMin}
+        habitMin={horizon.cap.habitMin}
+        taskMin={horizon.taskMin}
+        details={weekShareDetails(state, horizon.cap, horizon.from, horizon.to)}
+        aside={<TimeOutCountdown tasks={state.tasks} />}
+      />
 
       <MonthKpis />
 
