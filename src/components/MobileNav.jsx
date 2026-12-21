@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarPlus, ListPlus, Plus, Target } from 'lucide-react';
+import { CalendarPlus, ListPlus, Lock, Plus, Target } from 'lucide-react';
 import { NAV } from './Sidebar';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
@@ -39,7 +39,7 @@ export function BottomNav() {
 /**
  * Boutons « + » flottants.
  * Ordinateur : empilés en bas à droite — le principal (tâche ; objectif sur la page Objectifs,
- * événement sur la page Événements) et, au-dessus, « Nouvel événement » et « Nouvel objectif ».
+ * événement sur la page Événements) et, au-dessus, « Nouvel événement », « Nouvel objectif » et « Activité obligatoire ».
  * Téléphone : un seul « + » qui ouvre un petit menu (choix écrits en clair), pour ne pas cacher le contenu.
  */
 export function Fab() {
@@ -57,6 +57,7 @@ export function Fab() {
   const extras = [
     route.view !== 'habits' && { key: 'habit', label: 'Nouvel événement', icon: CalendarPlus },
     route.view !== 'goals' && { key: 'goal', label: 'Nouvel objectif', icon: Target },
+    { key: 'commitment', label: 'Activité obligatoire', icon: Lock }, // #97
   ].filter(Boolean);
   const btn =
     'pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95';
@@ -101,7 +102,7 @@ export function Fab() {
           <button key={key} type="button" onClick={() => openModal(key)} aria-label={l} title={l} className={btn}>
             <span className="relative">
               <Icon className="h-6 w-6" />
-              {key === 'goal' && <Plus className="absolute -right-2 -top-2 h-3.5 w-3.5 rounded-full bg-indigo-600 stroke-[3]" />}
+              {(key === 'goal' || key === 'commitment') && <Plus className="absolute -right-2 -top-2 h-3.5 w-3.5 rounded-full bg-indigo-600 stroke-[3]" />}
             </span>
           </button>
         ))}
