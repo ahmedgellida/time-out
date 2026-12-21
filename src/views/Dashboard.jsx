@@ -140,7 +140,7 @@ export default function Dashboard() {
           </div>
           <ol className="grid gap-px bg-zinc-100 md:grid-cols-3 dark:bg-zinc-800">
             {[
-              { n: 1, icon: Hourglass, title: 'Vos activités obligatoires', text: 'Sommeil, travail, trajets, famille… pour connaître votre temps réellement disponible.', label: 'Solde-time', go: () => navigate('capacity') },
+              { n: 1, icon: Hourglass, title: 'Vos activités obligatoires', text: 'Sommeil, travail, trajets, famille… pour connaître votre temps réellement disponible.', label: 'Bilan', go: () => navigate('capacity') },
               { n: 2, icon: Target, title: 'Votre premier objectif', text: 'Une échéance, des étapes avec leurs dates cibles et des tâches avec une durée estimée.', label: 'Créer un objectif', go: () => openModal('goal'), primary: true },
               { n: 3, icon: Route, title: 'Le plan', text: 'Les tâches sont découpées en sessions et réparties dans vos créneaux libres.', label: 'Plan long terme', go: () => navigate('plan') },
             ].map((s) => (

@@ -88,13 +88,13 @@ captureAuthReturn();
 
 const VIEWS = ['today', 'dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
 const TITLES = {
-  today: 'Plan',
+  today: 'Agenda',
   dashboard: "Vue d'ensemble",
   goals: 'Objectifs',
   goal: 'Objectif',
   planner: 'Planning',
   habits: 'Événements',
-  capacity: 'Solde-time',
+  capacity: 'Mon bilan',
   plan: 'Plan long terme',
   review: 'Revue hebdo',
   stats: 'Statistiques',

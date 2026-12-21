@@ -473,7 +473,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
                 </optgroup>
               )}
               {leaves.length > 0 && (
-                <optgroup label="Mes congés (Solde-time)">
+                <optgroup label="Mes congés (Bilan)">
                   {leaves.map((p, i) => <option key={i} value={`c:${i}`}>{short(p)}{p.yearly ? ' (chaque année)' : ''}</option>)}
                 </optgroup>
               )}
@@ -494,7 +494,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
               <span className="min-w-0">
                 Mes congés
                 <span className="block truncate text-xs text-zinc-500">
-                  {leaves.length ? next(leaves) : 'Aucun congé saisi : ajoutez-les dans « Solde-time » → temps protégés (dates, journée entière).'}
+                  {leaves.length ? next(leaves) : 'Aucun congé saisi : ajoutez-les dans « Bilan » → temps protégés (dates, journée entière).'}
                 </span>
               </span>
             </label>

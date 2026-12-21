@@ -118,7 +118,7 @@ function CommitChips({ date, compact = false }) {
     <>
     {compact && (
       // Téléphone : les activités obligatoires résumées sur une ligne (détail et ajout dans la vue Jour).
-      <a href="#/capacity" className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[11px] text-zinc-500 md:hidden" title="Activités obligatoires — modifier dans Solde-time">
+      <a href="#/capacity" className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[11px] text-zinc-500 md:hidden" title="Activités obligatoires — modifier dans Bilan">
         <Lock className="h-3 w-3 shrink-0 text-zinc-400" />
         <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap">
           {loads.map(({ c, over }) => (
@@ -147,7 +147,7 @@ function CommitChips({ date, compact = false }) {
           >
             <a
               href="#/capacity"
-              title={`Activité obligatoire : ${c.title} · ${commitRange(c)} (${fmtMinutes(c.minutes)})${used ? ` · tâches : ${fmtMinutes(used)}${over ? ' — dépassement' : ''}` : ''} — modifier dans Solde-time`}
+              title={`Activité obligatoire : ${c.title} · ${commitRange(c)} (${fmtMinutes(c.minutes)})${used ? ` · tâches : ${fmtMinutes(used)}${over ? ' — dépassement' : ''}` : ''} — modifier dans Bilan`}
               className="flex min-w-0 flex-1 items-center gap-1 py-0.5 pl-1.5 hover:text-zinc-900 dark:hover:text-white"
             >
               <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
@@ -524,7 +524,7 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
       </div>
       <div className={cx('min-w-0 flex-1 rounded-lg border border-dashed text-sm text-zinc-600 dark:text-zinc-300', b.kind === 'habit' ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/5' : 'border-zinc-300 bg-zinc-50/70 dark:border-zinc-700 dark:bg-zinc-900/40')}>
         <div className="flex items-center gap-2 py-1 pl-3 pr-1">
-          <Head {...(b.kind === 'commitment' ? { href: '#/capacity', title: 'Activité obligatoire — modifier dans Solde-time' } : {})} className="flex min-w-0 flex-1 items-center gap-2 py-1 hover:text-zinc-900 dark:hover:text-white">
+          <Head {...(b.kind === 'commitment' ? { href: '#/capacity', title: 'Activité obligatoire — modifier dans Bilan' } : {})} className="flex min-w-0 flex-1 items-center gap-2 py-1 hover:text-zinc-900 dark:hover:text-white">
             {b.icon === 'lock' ? <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> : <Repeat2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
             <span className="min-w-0 flex-1 truncate font-medium">{b.title}</span>
             <span className={cx('shrink-0 text-xs tabular-nums', over ? 'font-semibold text-red-600 dark:text-red-400' : 'text-zinc-400')} title={over ? `Dépassement : ${fmtMinutes(used)} de tâches pour ${fmtMinutes(b.minutes)}` : undefined}>

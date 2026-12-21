@@ -77,38 +77,68 @@ function QuickAddTask({ goalId, milestoneId }) {
 }
 
 /** Frise des étapes (stepper horizontal). */
-function Stepper({ milestones, stats, onSelect }) {
+/**
+ * « Mon parcours » (charte Time-out) : étapes sur une ligne verticale. Terminées : rond mauve coché ;
+ * en cours : anneau, ligne surlignée et prochaine tâche ; à venir : numéro et date cible.
+ */
+function Stepper({ milestones, stats, tasksByMilestone = {}, onSelect }) {
+  const T = todayISO();
+  const currentId = (milestones.find((m) => m.status === 'in_progress') || milestones.find((m) => m.status !== 'done'))?.id;
+  const when = (d) => (d === T ? "Aujourd'hui" : fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }));
+  const sub = (m) => {
+    const ts = tasksByMilestone[m.id] || [];
+    if (m.status === 'done') {
+      const last = ts.map((t) => t.doneAt).filter(Boolean).sort().pop();
+      return last ? `Terminée le ${fmtDate(last, { day: 'numeric', month: 'long' })}` : 'Terminée';
+    }
+    if (m.id === currentId) {
+      const next = ts
+        .filter((t) => t.status !== 'done' && t.status !== 'postponed' && t.date)
+        .sort((a, b) => `${a.date}${a.startTime || ''}`.localeCompare(`${b.date}${b.startTime || ''}`))[0];
+      if (next) return `${next.title.trim() !== m.title.trim() ? `${next.title} · ` : ''}${when(next.date)}${next.startTime ? ` à ${next.startTime.replace(':', ' h ')}` : ''} · ${fmtMinutes(next.estimatedMinutes || 0)}`;
+    }
+    return m.targetDate ? `D'ici au ${fmtDate(m.targetDate, { day: 'numeric', month: 'long' })} · ${stats[m.id]?.progress ?? 0} %` : `${stats[m.id]?.progress ?? 0} %`;
+  };
   return (
-    <div className="overflow-x-auto pb-1">
-      <ol className="flex min-w-max items-start">
+    <div>
+      <h2 className="mb-2 text-base font-bold">Mon parcours</h2>
+      <ol className="relative">
         {milestones.map((m, i) => {
           const done = m.status === 'done';
-          const current = m.status === 'in_progress';
+          const current = m.id === currentId;
+          const last = i === milestones.length - 1;
           return (
-            <li key={m.id} className="flex items-start">
-              <button type="button" onClick={() => onSelect(m.id)} className="group flex w-36 flex-col items-center text-center">
-                <span
-                  className={cx(
-                    'flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-4 transition',
-                    done
-                      ? 'bg-emerald-500 text-white ring-emerald-500/15'
-                      : current
-                        ? 'bg-indigo-600 text-white ring-indigo-500/20'
-                        : 'bg-white text-zinc-500 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700'
-                  )}
-                >
-                  {done ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <span className="mt-2 line-clamp-2 px-2 text-xs font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+            <li key={m.id} className="relative flex gap-3">
+              {/* Ligne verticale vers l'étape suivante */}
+              {!last && <span className={cx('absolute left-[13px] top-7 bottom-0 w-0.5', done ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-indigo-200 dark:bg-indigo-500/30')} aria-hidden="true" />}
+              <span
+                className={cx(
+                  'relative z-10 mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
+                  done
+                    ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                    : current
+                      ? 'border-2 border-indigo-600 bg-white dark:border-indigo-400 dark:bg-zinc-900'
+                      : 'border-2 border-indigo-200 bg-white text-zinc-500 dark:border-indigo-500/40 dark:bg-zinc-900'
+                )}
+                aria-hidden="true"
+              >
+                {done ? <Check className="h-4 w-4" strokeWidth={3} /> : current ? <span className="h-2.5 w-2.5 rounded-full bg-indigo-600 dark:bg-indigo-400" /> : i + 1}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelect(m.id)}
+                className={cx(
+                  'mb-2 min-w-0 flex-1 rounded-xl px-3 py-2 text-left transition hover:bg-indigo-50 dark:hover:bg-indigo-500/10',
+                  current && 'bg-indigo-50 dark:bg-indigo-500/10'
+                )}
+                aria-current={current ? 'step' : undefined}
+              >
+                <div className={cx('truncate text-sm font-bold', current ? 'text-indigo-700 dark:text-indigo-300' : 'text-zinc-900 dark:text-zinc-100')}>
                   {m.title}
-                </span>
-                <span className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
-                  {stats[m.id].progress}% · {fmtDate(m.targetDate)}
-                </span>
+                  {done && <span className="sr-only"> (terminée)</span>}
+                </div>
+                <div className="truncate text-xs text-zinc-500">{sub(m)}</div>
               </button>
-              {i < milestones.length - 1 && (
-                <span className={cx('mt-4 h-0.5 w-10 rounded-full', done ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-700')} />
-              )}
             </li>
           );
         })}
@@ -407,7 +437,7 @@ export default function GoalDetail({ goalId }) {
 
       {milestones.length > 0 && (
         <Card className="p-5">
-          <Stepper milestones={milestones} stats={idx.milestoneStats} onSelect={focusMilestone} />
+          <Stepper milestones={milestones} stats={idx.milestoneStats} tasksByMilestone={idx.tasksByMilestone} onSelect={focusMilestone} />
         </Card>
       )}
 

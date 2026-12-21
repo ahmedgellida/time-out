@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AlertsIndicator from './AlertsIndicator';
-import { CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
+import { CalendarDays, Cloud, CloudOff, Flag, PieChart, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
@@ -8,12 +8,14 @@ import { useSyncStatus } from './SyncSection';
 import { AccountChip } from './Account';
 
 export const NAV = [
-  { view: 'today', label: 'Plan', icon: CalendarDays },
+  // Charte Time-out : trois onglets, Agenda · Objectifs · Bilan.
+  { view: 'today', label: 'Agenda', icon: CalendarDays },
   // Planning : fusionné dans Aujourd'hui (#60).
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
-  { view: 'capacity', label: 'Solde-time', icon: Hourglass },
+  { view: 'goals', label: 'Objectifs', icon: Flag, also: ['goal'] },
+  { view: 'capacity', label: 'Bilan', icon: PieChart }, // anciennement « Solde-time »
   // Vue d'ensemble, Plan long terme et Revue hebdo : retirés du menu (liens en bas de la page Aujourd'hui).
-  // Statistiques : retirées du menu (indicateurs du mois dans Solde-time).
+  // Statistiques : retirées du menu (indicateurs du mois dans Bilan).
 ];
 
 /** En ligne ? (suit les évènements online / offline du navigateur). */
@@ -89,8 +91,8 @@ export default function TopNav() {
           <span className="font-display text-[17px] font-bold tracking-tight text-[#7942BC] dark:text-white">Time-out</span>
         </button>
         <nav className="flex items-center gap-1" aria-label="Navigation principale">
-          {NAV.map(({ view, label, icon: Icon }) => {
-            const active = route.view === view;
+          {NAV.map(({ view, label, icon: Icon, also }) => {
+            const active = route.view === view || also?.includes(route.view);
             return (
               <button
                 key={view}

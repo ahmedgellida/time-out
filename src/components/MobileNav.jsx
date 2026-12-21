@@ -23,10 +23,12 @@ export function BottomNav() {
               onClick={() => {
                 navigate(view);
               }}
-              className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', active ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}
+              className={cx('relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px]', active ? 'font-bold text-indigo-600 dark:text-indigo-400' : 'font-medium text-zinc-500')}
               aria-current={active ? 'page' : undefined}
             >
-              <Icon className={cx('h-5 w-5', active && 'stroke-[2.4]')} />
+              {/* Charte : trait mauve au-dessus de l'onglet actif */}
+              <span className={cx('absolute top-0 h-[3px] w-12 rounded-b-full', active ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-transparent')} aria-hidden="true" />
+              <Icon className="h-6 w-6" strokeWidth={2} />
               {label}
             </button>
           );
