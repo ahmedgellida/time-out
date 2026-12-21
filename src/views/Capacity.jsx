@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, ChevronRight, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, SlidersHorizontal, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, ChevronRight, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -441,9 +441,9 @@ export default function Capacity() {
         </p>
       )}
 
-      <div className="grid gap-5 sm:gap-6 xl:grid-cols-3">
+      <div className="grid gap-5 sm:gap-6">
         {/* Liste des activités */}
-        <section className="min-w-0 xl:col-span-2">
+        <section className="min-w-0">
           <SectionTitle
             icon={Lock}
             action={
@@ -595,21 +595,6 @@ export default function Capacity() {
           </div>
         </section>
 
-        {/* Réglages de planification : déplacés dans Paramètres (#104) */}
-        <section className="min-w-0">
-          <button
-            type="button"
-            onClick={() => openModal('settings', { section: 'planning' })}
-            className="planning-link flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-zinc-400" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Réglages de planification</span>
-              <span className="block truncate text-xs text-zinc-500">{planningSummary(settings)}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
-          </button>
-        </section>
       </div>
 
       {/* Semaine type */}
