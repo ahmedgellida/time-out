@@ -35,20 +35,32 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
   ];
   return (
     <Card className={cx('planned-share px-4 py-3', className)}>
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
-        {aside}
-      </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
-          <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
+      {aside ? (
+        // Côte à côte : temps planifié de la semaine | bloc complémentaire (compte à rebours Time-Out).
+        <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
+            <div className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
+            <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
+            <div className="text-xs text-zinc-500">non planifié · {100 - plannedPct} % · {fmtHours(W - planned)}</div>
+          </div>
+          <div className="min-w-0 border-l border-zinc-200 pl-3 dark:border-zinc-800">{aside}</div>
         </div>
-        <div>
-          <div className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-500 dark:text-zinc-400">{100 - plannedPct} %</div>
-          <div className="text-xs text-zinc-500">non planifié · {fmtHours(W - planned)}</div>
-        </div>
-      </div>
+      ) : (
+        <>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
+            <div>
+              <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
+              <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
+            </div>
+            <div>
+              <div className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-500 dark:text-zinc-400">{100 - plannedPct} %</div>
+              <div className="text-xs text-zinc-500">non planifié · {fmtHours(W - planned)}</div>
+            </div>
+          </div>
+        </>
+      )}
       <div className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')}>
         {parts.filter((p) => p.min > 0).map((p) => (
           <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)} (${pct(p.min)} %)`} />
