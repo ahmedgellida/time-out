@@ -12,6 +12,7 @@ import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
 import MonthKpis from '../components/MonthKpis';
+import HourglassCountdown from '../components/HourglassCountdown';
 import { weekShareDetails } from '../lib/shareDetails';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
@@ -372,7 +373,7 @@ export default function Capacity() {
         </p>
       </div>
 
-      <PlannedShare title="Temps planifié cette semaine" busyMin={cap.busyMin} habitMin={cap.habitMin} taskMin={weekTaskMin} details={weekShareDetails(state, cap, wk[0], wk[6])} />
+      <PlannedShare title="Temps planifié cette semaine" busyMin={cap.busyMin} habitMin={cap.habitMin} taskMin={weekTaskMin} details={weekShareDetails(state, cap, wk[0], wk[6])} aside={<HourglassCountdown tasks={state.tasks} />} />
 
       <MonthKpis />
 

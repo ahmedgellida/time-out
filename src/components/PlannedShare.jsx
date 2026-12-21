@@ -18,7 +18,7 @@ export function plannedTaskMinutes(tasks = [], from, to = from) {
  * total : 10080 min pour une semaine, 1440 pour un jour.
  * details (facultatif) : { busy, events, tasks, free } → chaque case devient un bouton qui ouvre son récapitulatif.
  */
-export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, total = 10080, title, className, details }) {
+export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, total = 10080, title, className, details, aside }) {
   const [open, setOpen] = useState(null);
   const W = total;
   const busy = Math.min(busyMin, W);
@@ -35,7 +35,10 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
   ];
   return (
     <Card className={cx('planned-share px-4 py-3', className)}>
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
+        {aside}
+      </div>
       <div className="mt-1.5 grid grid-cols-2 gap-3">
         <div>
           <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>

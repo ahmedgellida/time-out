@@ -43,11 +43,11 @@ export function weekShareDetails(state, cap, from, to) {
   // Tâches prévues (hors tâches rattachées à une activité ou un événement, déjà comptées).
   const tasks = (state.tasks || [])
     .filter((t) => t.date && t.date >= from && t.date <= to && t.status !== 'postponed' && !['commitment', 'habit'].includes(anchorOf(t)))
-    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    .sort((a, b) => (a.date + (a.startTime || '')).localeCompare(b.date + (b.startTime || '')));
   const taskRows = tasks.map((t) => ({
     key: t.id,
     label: `${t.status === 'done' ? '✓ ' : ''}${t.title}`,
-    sub: [dayLabel(t.date), t.time, goals[t.goalId]?.title].filter(Boolean).join(' · '),
+    sub: [dayLabel(t.date), t.startTime, goals[t.goalId]?.title].filter(Boolean).join(' · '),
     min: Number(t.estimatedMinutes) || 0,
   }));
 
