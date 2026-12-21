@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, ChevronRight, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { commitmentLoad } from '../lib/taskAnchor';
-import { effectiveHabits, pauseLabel } from '../lib/habits';
+import { effectiveHabits } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { holidaysOf } from '../lib/holidays';
@@ -399,8 +399,6 @@ export default function Capacity() {
   const [kpiOpen, setKpiOpen] = useState(false);
   const [weekOpen, setWeekOpen] = useState(() => localStorage.getItem(WEEK_OPEN) === '1'); // #103
   const toggleWeek = () => setWeekOpen((o) => (localStorage.setItem(WEEK_OPEN, o ? '0' : '1'), !o)); // téléphone : détail des chiffres sous le résumé (#94)
-  const sharedProt = effectiveProtections(state).filter((p) => p.shared && !p.holiday);
-  const nextHoliday = effectiveProtections(state).filter((p) => p.holiday && p.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0];
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
   const wk = weekDays(todayISO());
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
@@ -517,49 +515,13 @@ export default function Capacity() {
             </SectionTitle>
             {!showProt && (
               <button type="button" onClick={toggleProt} className="prot-summary -mt-1 block w-full text-left text-xs text-zinc-500">
-                Aucune plage protégée{nextHoliday ? ' · jours fériés du Maroc pris en compte' : ''} · <span className="font-medium text-indigo-600 dark:text-indigo-400">afficher</span>
+                Aucune plage protégée · <span className="font-medium text-indigo-600 dark:text-indigo-400">afficher</span>
               </button>
             )}
             {showProt && (<>
             <p className="-mt-1 mb-3 text-xs leading-relaxed text-zinc-500">
               Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
             </p>
-            {(sharedProt.length > 0 || nextHoliday) && (
-              <div className="shared-periods mb-3 rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2 dark:border-zinc-800">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Périodes communes</span>
-                  <button type="button" onClick={() => openModal('settings', { section: 'planning' })} className="shrink-0 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-                    Modifier ›
-                  </button>
-                </div>
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {nextHoliday && (
-                    <li>
-                      <button type="button" title="Régler les jours fériés" onClick={() => openModal('settings', { section: 'planning' })} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-                        <CalendarRange className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium">Jours fériés du Maroc</span>
-                        <span className="block text-xs text-zinc-500">
-                          Prochain : {nextHoliday.title}, {fmtDate(nextHoliday.from, { day: 'numeric', month: 'short' })}
-                        </span>
-                      </span>
-                      <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-zinc-400" />
-                      </button>
-                    </li>
-                  )}
-                  {sharedProt.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
-                        <ShieldCheck className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0 text-sm">{pauseLabel({ ...p, label: p.title })}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
             {protections.length > 0 && (
               <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {protections.map((p) => {
