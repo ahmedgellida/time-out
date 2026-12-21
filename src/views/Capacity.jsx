@@ -11,6 +11,7 @@ import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
+import MonthKpis from '../components/MonthKpis';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 /** Jours en clair : « Tous les jours », « Lun–Ven », « Week-end », « Lun–Jeu », sinon « Ven, Dim ». */
@@ -371,6 +372,8 @@ export default function Capacity() {
       </div>
 
       <PlannedShare title="Temps planifié cette semaine" busyMin={cap.busyMin} habitMin={cap.habitMin} taskMin={weekTaskMin} />
+
+      <MonthKpis />
 
 
       {!hasSleep && (

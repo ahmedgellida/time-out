@@ -183,7 +183,6 @@ export default function Stats() {
   // Séries du graphique : objectifs ayant du temps sur la période, dans l'ordre des objectifs (couleur stable).
   const trendGoals = state.goals.filter((g) => trend.some((r) => r[g.id]));
   const hasOther = trend.some((r) => r._other);
-  const delta = prev.total ? Math.round(((m.total - prev.total) / prev.total) * 100) : null;
   const goalRows = [
     ...state.goals.filter((g) => m.byGoal[g.id] || m.doneByGoal[g.id]).map((g) => ({ id: g.id, title: g.title, color: goalColor(state.goals, g.id, state.theme), min: m.byGoal[g.id] || 0, done: m.doneByGoal[g.id] || 0 })),
     ...(m.byGoal._other ? [{ id: '_other', title: 'Sans objectif', color: OTHER_COLOR[state.theme === 'dark' ? 'dark' : 'light'], min: m.byGoal._other, done: 0 }] : []),
@@ -215,19 +214,8 @@ export default function Stats() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi
-          icon={Clock}
-          label="Temps investi"
-          value={fmtMinutes(m.total) || '0 min'}
-          sub={delta == null ? 'pas de mois précédent' : `${delta > 0 ? '+' : ''}${delta} % vs ${monthLabel(addMonths(ym, -1), true)}`}
-          trend={delta == null || delta === 0 ? null : delta > 0 ? 'up' : 'down'}
-        />
-        <Kpi icon={CheckCircle2} label="Tâches terminées" value={m.tasksDone} sub={m.completion == null ? 'aucune tâche prévue' : `${m.completion} % des tâches prévues`} />
-        <Kpi icon={Gauge} label="Écart aux estimations" value={pctAccuracy(m.accuracy)} sub={m.accuracy == null ? 'pas encore de données' : m.accuracy >= 1 ? 'plus long que prévu' : 'plus court que prévu'} />
-        <Kpi icon={CalendarDays} label="Jours actifs" value={`${m.activeDays} / ${m.elapsedDays}`} sub={m.elapsedDays ? `${Math.round((m.activeDays / m.elapsedDays) * 100)} % des jours` : null} />
-        <Kpi wide icon={Repeat} label="Événements" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} événement${m.habits.length > 1 ? 's' : ''} suivi${m.habits.length > 1 ? 's' : ''}` : 'aucun événement'} />
-      </div>
+      {/* Temps investi, tâches terminées, écart aux estimations et jours actifs : affichés dans Solde-time. */}
+      <Kpi icon={Repeat} label="Événements" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} événement${m.habits.length > 1 ? 's' : ''} suivi${m.habits.length > 1 ? 's' : ''}` : 'aucun événement'} />
 
       {tips.length > 0 && (
         <Card className="p-4">
