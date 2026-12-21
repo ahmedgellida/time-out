@@ -64,7 +64,27 @@ function PhoneFold({ icon: Icon, title, summary, children }) {
   );
 }
 
-const CHIPS = 'flex flex-wrap items-center gap-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0';
+/** Suggestions en pastilles qui passent à la ligne (pas de défilement caché sur téléphone). */
+function QuickChips({ label, items, onPick, className }) {
+  return (
+    <div className={className}>
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{label}</div>
+      <div className="flex flex-wrap gap-2">
+        {items.map((q) => (
+          <button
+            key={q.title}
+            type="button"
+            onClick={() => onPick(q)}
+            className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+          >
+            <Plus className="h-3 w-3" /> {q.title}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
 /** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
 function DayTimeline({ day, commitments, settings }) {
@@ -426,14 +446,7 @@ export default function Capacity() {
           ) : (
             <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
           )}
-          <div className={cx('mt-3', CHIPS)}>
-            <span className="text-xs text-zinc-500">Ajout rapide :</span>
-            {QUICK.map((q) => (
-              <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('commitment', { defaults: q })}>
-                <Plus className="h-3 w-3" /> {q.title}
-              </Button>
-            ))}
-          </div>
+          <QuickChips className="quick-commitments mt-3" label="Ajout rapide" items={QUICK} onPick={(q) => openModal('commitment', { defaults: q })} />
 
           {/* Jours et plages protégés */}
           <div className="mt-6 sm:mt-8">
@@ -447,26 +460,41 @@ export default function Capacity() {
             >
               Jours et plages protégés ({protections.length})
             </SectionTitle>
-            <p className="-mt-1 mb-3 text-xs text-zinc-500">
+            <p className="-mt-1 mb-3 text-xs leading-relaxed text-zinc-500">
               Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
             </p>
             {(sharedProt.length > 0 || nextHoliday) && (
-              <p className="mb-2 flex flex-wrap items-center gap-1 text-xs text-zinc-500">
-                <span className="font-medium text-zinc-600 dark:text-zinc-300">Périodes communes :</span>
-                {sharedProt.map((p) => (
-                  <span key={p.id} className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
-                    {pauseLabel({ ...p, label: p.title })}
-                  </span>
-                ))}
-                {nextHoliday && (
-                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    Jours fériés du Maroc (prochain : {nextHoliday.title}, {fmtDate(nextHoliday.from, { day: 'numeric', month: 'short' })})
-                  </span>
-                )}
-                <a href="#/habits" className="text-indigo-600 hover:underline dark:text-indigo-400">
-                  modifier (page Événements)
-                </a>
-              </p>
+              <div className="shared-periods mb-3 rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2 dark:border-zinc-800">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Périodes communes</span>
+                  <a href="#/habits" className="shrink-0 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                    Modifier ›
+                  </a>
+                </div>
+                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {nextHoliday && (
+                    <li className="flex items-center gap-3 px-3.5 py-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                        <CalendarRange className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">Jours fériés du Maroc</span>
+                        <span className="block text-xs text-zinc-500">
+                          Prochain : {nextHoliday.title}, {fmtDate(nextHoliday.from, { day: 'numeric', month: 'short' })}
+                        </span>
+                      </span>
+                    </li>
+                  )}
+                  {sharedProt.map((p) => (
+                    <li key={p.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+                        <ShieldCheck className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 text-sm">{pauseLabel({ ...p, label: p.title })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {protections.length > 0 && (
               <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -518,14 +546,7 @@ export default function Capacity() {
                 })}
               </Card>
             )}
-            <div className={cx('mt-3', CHIPS)}>
-              <span className="text-xs text-zinc-500">Exemples :</span>
-              {PROTECTION_PRESETS.map((q) => (
-                <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('protection', { defaults: q })}>
-                  <Plus className="h-3 w-3" /> {q.title}
-                </Button>
-              ))}
-            </div>
+            <QuickChips className="protection-examples mt-3" label={protections.length ? 'Ajouter un exemple' : 'Exemples à protéger'} items={PROTECTION_PRESETS} onPick={(q) => openModal('protection', { defaults: q })} />
           </div>
         </section>
 
