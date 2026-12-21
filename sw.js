@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v11';
+const CACHE = 'stepstime-v12';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,7 +19,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      // Sans le cache HTTP (10 min sur GitHub Pages) : une nouvelle version s'affiche dès la réouverture.
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('./index.html', copy));
