@@ -404,9 +404,6 @@ export default function Capacity() {
           </p>
         </div>
         <div className="flex gap-2 max-sm:w-full">
-          <Button variant="primary" className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('commitment')}>
-            <Plus className="h-4 w-4" /> <span className="max-sm:hidden">Activité obligatoire</span><span className="sm:hidden">Activité</span>
-          </Button>
           <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => navigate('plan')}>
             <Sparkles className="h-4 w-4" /> Générer le plan
           </Button>
@@ -436,7 +433,16 @@ export default function Capacity() {
       <div className="grid gap-5 sm:gap-6 xl:grid-cols-3">
         {/* Liste des activités */}
         <section className="min-w-0 xl:col-span-2">
-          <SectionTitle icon={Lock}>Activités obligatoires ({commitments.length})</SectionTitle>
+          <SectionTitle
+            icon={Lock}
+            action={
+              <Button size="sm" className="add-commitment" onClick={() => openModal('commitment')}>
+                <Plus className="h-3.5 w-3.5" /> Ajouter
+              </Button>
+            }
+          >
+            Activités obligatoires ({commitments.length})
+          </SectionTitle>
           {commitments.length ? (
             <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
