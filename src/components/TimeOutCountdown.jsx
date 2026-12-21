@@ -24,7 +24,7 @@ function plusMonths(ms, n) {
   return d.getTime();
 }
 
-/** « 1 y 2 m 3 j 4 h 5 min 6 s » : années et mois du calendrier, puis jours, heures, minutes, secondes ; unités à 0 masquées. */
+/** « 1 a 2 m 3 j 4 h 5 min 6 s » : années et mois du calendrier, puis jours, heures, minutes, secondes ; unités à 0 masquées. */
 export function fmtCountdown(now, end) {
   if (end <= now) return '0 s';
   let months = 0;
@@ -32,7 +32,7 @@ export function fmtCountdown(now, end) {
   while (plusMonths(now, months + 1) <= end) months++;
   const sec = Math.floor((end - plusMonths(now, months)) / 1000);
   const parts = [
-    [Math.floor(months / 12), 'y'],
+    [Math.floor(months / 12), 'a'],
     [months % 12, 'm'],
     [Math.floor(sec / 86400), 'j'],
     [Math.floor((sec % 86400) / 3600), 'h'],
