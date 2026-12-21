@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { taskSpan } from '../lib/ics';
 import { fmtDate } from '../lib/dates';
+import { cx } from './ui';
 
 /** Tâche planifiée (non terminée, avec date et heure) qui finit le plus tard, toutes dates confondues. */
 export function lastPlannedTask(tasks = []) {
@@ -24,22 +25,36 @@ function plusMonths(ms, n) {
   return d.getTime();
 }
 
-/** « 1 a 2 m 3 j 4 h 5 min 6 s » : années et mois du calendrier, puis jours, heures, minutes, secondes ; unités à 0 masquées. */
-export function fmtCountdown(now, end) {
-  if (end <= now) return '0 s';
+/** Temps restant découpé en mois (du calendrier), jours, heures, minutes et secondes. */
+export function countdownParts(now, end) {
+  if (end <= now) return [0, 0, 0, 0, 0];
   let months = 0;
   while (plusMonths(now, months + 12) <= end) months += 12;
   while (plusMonths(now, months + 1) <= end) months++;
   const sec = Math.floor((end - plusMonths(now, months)) / 1000);
-  const parts = [
-    [Math.floor(months / 12), 'a'],
-    [months % 12, 'm'],
-    [Math.floor(sec / 86400), 'j'],
-    [Math.floor((sec % 86400) / 3600), 'h'],
-    [Math.floor((sec % 3600) / 60), 'min'],
-    [sec % 60, 's'],
-  ].filter(([n]) => n > 0);
-  return parts.length ? parts.map(([n, u]) => `${n} ${u}`).join(' ') : '0 s';
+  return [months, Math.floor(sec / 86400), Math.floor((sec % 86400) / 3600), Math.floor((sec % 3600) / 60), sec % 60];
+}
+
+const UNITS = ['mois', 'j', 'h', 'min', 's'];
+
+/** Affichage « 00 : 00 : 00 : 00 : 00 » (mois : jours : heures : minutes : secondes), unité sous chaque nombre. */
+function Digits({ values, dim }) {
+  return (
+    <div
+      className={cx('mt-1.5 flex items-start font-mono font-bold tabular-nums', dim ? 'text-zinc-400' : 'text-emerald-600 dark:text-emerald-400')}
+      aria-label={values ? values.map((v, i) => `${v} ${UNITS[i]}`).join(' ') : 'aucune tâche'}
+    >
+      {UNITS.map((u, i) => (
+        <Fragment key={u}>
+          {i > 0 && <span className="text-[15px] leading-6 opacity-60 sm:px-0.5 sm:text-xl sm:leading-7">:</span>}
+          <span className="flex flex-col items-center">
+            <span className="text-[15px] leading-6 sm:text-xl sm:leading-7">{values ? pad(values[i]) : '--'}</span>
+            <span className="font-sans text-[9px] font-medium uppercase tracking-wide text-zinc-500">{u}</span>
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 /** Compte à rebours « Time-Out » : temps restant, à la seconde, jusqu'à la fin de la dernière tâche planifiée. */
@@ -56,19 +71,19 @@ export default function TimeOutCountdown({ tasks }) {
     return (
       <div className="timeout-countdown">
         {head}
-        <div className="mt-1.5 font-mono text-xl font-semibold tabular-nums tracking-tight text-zinc-400 sm:text-2xl">--:--:--</div>
+        <Digits dim />
         <div className="text-xs text-zinc-500">aucune tâche planifiée</div>
       </div>
     );
   }
   const end = Math.ceil(last.end.getTime() / 1000) * 1000;
-  const label = fmtCountdown(Math.floor(now / 1000) * 1000, end);
+  const values = countdownParts(Math.floor(now / 1000) * 1000, end);
   const endLabel = `${fmtDate(last.task.date, { weekday: 'short', day: 'numeric', month: 'short' })} à ${pad(last.end.getHours())}:${pad(last.end.getMinutes())}`;
   return (
     <div className="timeout-countdown min-w-0" role="timer" title={`Jusqu'à la fin de la dernière tâche planifiée : « ${last.task.title} », ${endLabel}`}>
       {head}
-      <div className="mt-1.5 text-xl font-semibold sm:text-2xl tabular-nums tracking-tight text-indigo-600 dark:text-indigo-400">{label}</div>
-      <div className="truncate text-xs text-zinc-500">fin {endLabel}</div>
+      <Digits values={values} />
+      <div className="mt-1 truncate text-xs text-zinc-500">fin {endLabel}</div>
     </div>
   );
 }

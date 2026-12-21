@@ -28,9 +28,9 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
   const pct = (m) => Math.round((m / W) * 100);
   const plannedPct = pct(planned);
   const parts = [
-    { key: 'busy', label: 'Activités obligatoires', min: busy, bar: 'bg-zinc-400 dark:bg-zinc-500' },
-    { key: 'events', label: 'Événements', min: events, bar: 'bg-emerald-500 dark:bg-emerald-400' },
-    { key: 'tasks', label: 'Tâches prévues', min: tasks, bar: 'bg-indigo-600 dark:bg-indigo-400' },
+    { key: 'busy', label: 'Activités obligatoires', min: busy, bar: 'bg-zinc-400 dark:bg-zinc-500', ring: 'stroke-zinc-400 dark:stroke-zinc-500' },
+    { key: 'events', label: 'Événements', min: events, bar: 'bg-emerald-500 dark:bg-emerald-400', ring: 'stroke-emerald-500 dark:stroke-emerald-400' },
+    { key: 'tasks', label: 'Tâches prévues', min: tasks, bar: 'bg-indigo-600 dark:bg-indigo-400', ring: 'stroke-indigo-600 dark:stroke-indigo-400' },
     { key: 'free', label: 'Non planifié', min: W - planned, bar: 'bg-zinc-200 dark:bg-zinc-700' },
   ];
   return (
@@ -40,9 +40,15 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>
-            <div className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
-            <div className="text-xs text-zinc-500">planifié · {fmtHours(planned)}</div>
-            <div className="text-xs text-zinc-500">non planifié · {100 - plannedPct} % · {fmtHours(W - planned)}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <ShareRing parts={parts} W={W} pct={plannedPct} label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')} />
+              <div className="min-w-0 text-xs text-zinc-500">
+                <div>planifié</div>
+                <div className="font-semibold text-zinc-700 dark:text-zinc-200">{fmtHours(planned)}</div>
+                <div className="mt-1">non planifié</div>
+                <div className="font-semibold text-zinc-700 dark:text-zinc-200">{fmtHours(W - planned)}</div>
+              </div>
+            </div>
           </div>
           <div className="min-w-0 border-l border-zinc-200 pl-3 dark:border-zinc-800">{aside}</div>
         </div>
@@ -61,7 +67,7 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
           </div>
         </>
       )}
-      <div className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')}>
+      <div className={cx('mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full', aside && 'hidden')} role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.min)} %`).join(', ')}>
         {parts.filter((p) => p.min > 0).map((p) => (
           <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)} (${pct(p.min)} %)`} />
         ))}
@@ -95,5 +101,28 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
       </div>
       {details && open && <TileDetail title={parts.find((p) => p.key === open).label} detail={details[open]} onClose={() => setOpen(null)} />}
     </Card>
+  );
+}
+
+/** Cercle du temps planifié : un arc par catégorie (activités, événements, tâches), le reste en fond ; % planifié au centre. */
+function ShareRing({ parts, W, pct, label }) {
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0 -rotate-90 sm:h-24 sm:w-24" role="img" aria-label={label}>
+      <circle cx="50" cy="50" r={R} fill="none" strokeWidth="12" className="stroke-zinc-200 dark:stroke-zinc-700" />
+      {parts
+        .filter((p) => p.ring && p.min > 0)
+        .map((p) => {
+          const len = (p.min / W) * C;
+          const arc = <circle key={p.key} cx="50" cy="50" r={R} fill="none" strokeWidth="12" className={p.ring} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} />;
+          offset += len;
+          return arc;
+        })}
+      <text x="50" y="50" transform="rotate(90 50 50)" textAnchor="middle" dominantBaseline="central" className="fill-zinc-900 text-[20px] font-bold dark:fill-zinc-100">
+        {pct} %
+      </text>
+    </svg>
   );
 }
