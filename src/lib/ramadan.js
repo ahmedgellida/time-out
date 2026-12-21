@@ -4,6 +4,7 @@
 // Réglage settings.ramadan (synchronisé) :
 // { enabled, shift: { 'ramadan-1448': 1 }, work, workStart, workEnd, suhoor, ftour, tarawih } (minutes, 0 = aucun).
 import { addDays, timeToMin, todayISO } from './dates';
+import { resolveListOn } from './commitmentSchedule';
 import { prayerTimes } from './prayer';
 import { YEARS_AHEAD, allHolidayPeriods, hijriParts, holidayShift, holidaysForYear, holidaysOf, yearsAround } from './holidays';
 
@@ -103,6 +104,7 @@ const workCache = new WeakMap();
  * Hors Ramadan : la liste d'origine, inchangée.
  */
 export function commitmentsOn(commitments = [], iso, settings) {
+  commitments = resolveListOn(commitments, iso); // horaire de la date : été, semaines A/B, dates précises (#88–#91)
   const list = holidayFiltered(commitments, iso, settings);
   return list === commitments ? ramadanCommitments(commitments, iso, settings) : ramadanCommitments(list, iso, settings, false);
 }
@@ -115,10 +117,10 @@ export function isHolidayDate(settings, iso) {
 /** Retire, un jour férié, les activités marquées skipHolidays ; renvoie la liste d'origine sinon. */
 const holCache = new WeakMap();
 function holidayFiltered(commitments, iso, settings) {
-  if (!commitments?.some?.((c) => c?.skipHolidays) || !isHolidayDate(settings, iso)) return commitments;
+  if (!commitments?.some?.((c) => c?.skipHolidays && !c._exception) || !isHolidayDate(settings, iso)) return commitments;
   const hit = holCache.get(commitments);
   if (hit && hit.settings === settings) return hit.out;
-  const out = commitments.filter((c) => !c?.skipHolidays);
+  const out = commitments.filter((c) => !c?.skipHolidays || c._exception); // une date précise réglée l'emporte
   holCache.set(commitments, { settings, out });
   return out;
 }
@@ -131,10 +133,11 @@ function ramadanCommitments(commitments, iso, settings, cache = true) {
   const hit = cache && workCache.get(commitments);
   if (hit && hit.cfg === cfg) return hit.out;
   const out = commitments.map((c) =>
-    work && c.type === 'work' && timeToMin(c.end) > timeToMin(c.start)
-      ? { ...c, start: cfg.workStart, end: cfg.workEnd, hours: undefined, title: `${c.title} (horaire Ramadan)` }
+    c._exception ? c
+    : work && c.type === 'work' && timeToMin(c.end) > timeToMin(c.start)
+      ? { ...c, start: cfg.workStart, end: cfg.workEnd, hours: undefined, pause: null, title: `${c.title} (horaire Ramadan)` }
       : sleep && c.type === 'sleep'
-        ? { ...c, start: cfg.sleepStart, end: cfg.sleepEnd, hours: undefined, title: `${c.title} (horaire Ramadan)` }
+        ? { ...c, start: cfg.sleepStart, end: cfg.sleepEnd, hours: undefined, pause: null, title: `${c.title} (horaire Ramadan)` }
         : c
   );
   workCache.set(commitments, { cfg, out });

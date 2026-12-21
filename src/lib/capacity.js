@@ -5,6 +5,7 @@ import { prayerIntervals } from './prayer';
 import { habitIntervals, inPause } from './habits';
 import { holidayPauses } from './holidays';
 import { commitmentsOn, ramadanIntervals } from './ramadan';
+import { onWeekday, pauseOf, slotOf, validPause } from './commitmentSchedule';
 
 /** 0 = lundi … 6 = dimanche */
 export const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7;
@@ -35,7 +36,8 @@ export function commitmentIntervals(commitments, weekday) {
       const d = onWeekday(c, weekday);
       const s = timeToMin(d.start);
       const e = timeToMin(d.end);
-      res.push([s, e > s ? e : 1440, d]);
+      if (d.pause) res.push([s, timeToMin(d.pause.start), d], [timeToMin(d.pause.end), e, d]); // journée coupée
+      else res.push([s, e > s ? e : 1440, d]);
     }
     if (c.days.includes(prev)) {
       const d = onWeekday(c, prev);
@@ -47,21 +49,19 @@ export function commitmentIntervals(commitments, weekday) {
   return res;
 }
 
-/** Horaire propre à un jour (#87) : c.hours[jour] = { start, end } remplace l'horaire général ce jour-là. */
-export const slotOf = (c, weekday) => {
-  const h = c?.hours?.[weekday];
-  return h?.start && h?.end && h.start !== h.end ? h : c;
-};
-/** L'activité avec l'horaire du jour de semaine `weekday`. */
-export const onWeekday = (c, weekday) => {
-  const h = slotOf(c, weekday);
-  return h === c ? c : { ...c, start: h.start, end: h.end };
-};
-/** L'activité a-t-elle des horaires différents selon les jours (parmi ses jours) ? */
-export const hasDayHours = (c) => (c?.days || []).some((d) => slotOf(c, d) !== c);
-/** « 09:00–17:00 », ou « horaires selon les jours ». */
-export const commitmentRangeLabel = (c, sep = '–') =>
-  hasDayHours(c) ? 'horaires selon les jours' : `${c.start}${sep}${c.end}${timeToMin(c.end) <= timeToMin(c.start) ? ' (+1 j)' : ''}`;
+export { onWeekday, pauseOf, slotOf };
+/** L'activité a-t-elle des horaires (ou des pauses) différents selon les jours (parmi ses jours) ? */
+export const hasDayHours = (c) => (c?.days || []).some((d) => slotOf(c, d) !== c || JSON.stringify(pauseOf(c, d)) !== JSON.stringify(validPause(c.pause, c)));
+/** « 09:00–17:00 · pause 12:00–14:00 », ou « horaires selon les jours », avec l'été et les semaines A/B. */
+export function commitmentRangeLabel(c, sep = '–') {
+  if (!c) return '';
+  const p = validPause(c.pause, c);
+  const base = hasDayHours(c)
+    ? 'horaires selon les jours'
+    : `${c.start}${sep}${c.end}${timeToMin(c.end) <= timeToMin(c.start) ? ' (+1 j)' : ''}${p ? ` · pause ${p.start}${sep}${p.end}` : ''}`;
+  const extra = [c.summer?.enabled && 'été', c.altWeeks?.enabled && 'sem. A/B', c.exceptions && Object.keys(c.exceptions).length && 'dates'].filter(Boolean);
+  return extra.length ? `${base} · ${extra.join(', ')}` : base;
+}
 
 export const busyIntervals = (commitments, weekday) =>
   mergeIntervals(commitmentIntervals(commitments, weekday).map(([a, b]) => [a, b]));
@@ -92,9 +92,10 @@ export function freeSlots(commitments, weekday, settings, extraBusy = []) {
 export function commitmentWeeklyMinutes(c) {
   return (c.days || []).reduce((sum, d) => {
     const h = slotOf(c, d);
+    const p = pauseOf(c, d);
     const s = timeToMin(h.start);
     const e = timeToMin(h.end);
-    return sum + (e > s ? e - s : 1440 - s + e);
+    return sum + (e > s ? e - s : 1440 - s + e) - (p ? timeToMin(p.end) - timeToMin(p.start) : 0);
   }, 0);
 }
 
@@ -240,7 +241,8 @@ export function commitmentsForDay(commitments = [], date, settings, sel = 'all')
       let e = timeToMin(c.end);
       const overnight = e <= s;
       if (overnight) e += 1440;
-      return { id: c.id, title: c.title, type: c.type, start: c.start, end: c.end, startMin: s, minutes: e - s, overnight };
+      const pause = c.pause ? { ...c.pause, minutes: timeToMin(c.pause.end) - timeToMin(c.pause.start) } : null;
+      return { id: c.id, title: c.title, type: c.type, start: c.start, end: c.end, startMin: s, minutes: e - s - (pause?.minutes || 0), overnight, pause };
     })
     .sort((a, b) => a.startMin - b.startMin);
 }

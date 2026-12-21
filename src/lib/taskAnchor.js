@@ -35,7 +35,7 @@ function commitmentWindow(c, date, settings) {
   const a = timeToMin(cc.start);
   let b = timeToMin(cc.end);
   if (b <= a) b += 1440;
-  return { a, b };
+  return cc.pause ? { a, b, pause: [timeToMin(cc.pause.start), timeToMin(cc.pause.end)] } : { a, b };
 }
 
 /**
@@ -226,7 +226,7 @@ export function fillAnchorDays(state, kind, id, dates, { keep = () => true, from
   for (const date of dates) {
     const p = anchorPeriod(state, { anchor: kind, [key]: id, date });
     if (!p?.window) continue;
-    const busy = [];
+    const busy = p.window.pause ? [p.window.pause] : []; // pas de tâche pendant la pause d'une journée coupée
     for (const t of state.tasks || []) {
       if (t.date !== date || !t.startTime) continue;
       let st = timeToMin(t.startTime);

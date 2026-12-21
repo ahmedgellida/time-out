@@ -100,7 +100,7 @@ function swipeAllowed(target, root) {
   return true;
 }
 
-const commitRange = (c) => `${c.start}–${c.end}${c.overnight ? ' (+1 j)' : ''}`;
+const commitRange = (c) => `${c.start}–${c.end}${c.overnight ? ' (+1 j)' : ''}${c.pause ? ` (pause ${c.pause.start}–${c.pause.end})` : ''}`;
 
 /** Activités obligatoires d'un jour : pastilles compactes (semaine) ou blocs (jour). */
 function CommitChips({ date, compact = false }) {
@@ -206,7 +206,7 @@ function CommitPicker({ commitments, sel, setSel }) {
                     <input type="checkbox" checked={chosen.includes(c.id)} onChange={() => toggle(c.id)} className="accent-indigo-600" />
                     <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
                     <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">{c.start}–{c.end}</span>
+                    <span className="max-w-[45%] shrink-0 truncate text-[11px] tabular-nums text-zinc-400">{commitmentRangeLabel(c)}</span>
                   </label>
                 </li>
               ))}
