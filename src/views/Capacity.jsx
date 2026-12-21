@@ -101,6 +101,16 @@ function WeekSummary({ cap, open, onToggle }) {
   );
 }
 
+/** Jours en clair : « Tous les jours », « Lun–Ven », « Week-end », « Lun–Jeu », sinon « Ven, Dim ». */
+function daysLabel(days = []) {
+  const d = [...new Set(days)].sort((a, b) => a - b);
+  if (!d.length) return '';
+  if (d.length === 7) return 'Tous les jours';
+  if (d.join() === '5,6') return 'Week-end';
+  const run = d.length >= 3 && d[d.length - 1] - d[0] === d.length - 1;
+  return run ? `${WEEKDAYS[d[0]]}–${WEEKDAYS[d[d.length - 1]]}` : d.map((x) => WEEKDAYS[x]).join(', ');
+}
+
 const PROT_OPEN = 'stepstime-protections-open'; // section « Jours et plages protégés » dépliée quand elle est vide (cet appareil)
 
 /** Suggestions en pastilles qui passent à la ligne (pas de défilement caché sur téléphone). */
@@ -446,51 +456,33 @@ export default function Capacity() {
           {commitments.length ? (
             <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
-                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 sm:px-4 sm:py-2.5">
-                  <span className={cx('h-8 w-1.5 shrink-0 rounded-full max-sm:self-start', COMMITMENT_TYPES[c.type]?.bar)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{c.title}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                      <Badge className={COMMITMENT_TYPES[c.type]?.badge}>{COMMITMENT_TYPES[c.type]?.label}</Badge>
-                      <span className="tabular-nums">
-                        {commitmentRangeLabel(c, ' – ')}
-                      </span>
+                <div key={c.id} className="commitment-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4">
+                  <span className={cx('w-1 shrink-0 self-stretch rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
+                  <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
+                    <div className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.title}</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">{fmtHours(wcap)}</span>
+                    </div>
+                    <div className="text-xs leading-snug text-zinc-500">
+                      {[COMMITMENT_TYPES[c.type]?.label, commitmentRangeLabel(c, '–'), daysLabel(c.days)].filter(Boolean).join(' · ')}
                     </div>
                     {used > 0 && (
-                      <div className="mt-1.5 max-w-xs" title="Tâches « à faire pendant » cette activité, semaine en cours">
-                        <div className="mb-0.5 text-[11px] text-zinc-500">
-                          Tâches cette semaine : <span className={cx('font-medium tabular-nums', used > wcap ? 'text-red-600 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-300')}>{fmtMinutes(used)}</span> sur {fmtHours(wcap)}
-                        </div>
-                        <ProgressBar value={Math.min(100, Math.round((used / wcap) * 100))} />
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500" title="Tâches « à faire pendant » cette activité, semaine en cours">
+                        <ProgressBar className="max-w-[8rem] flex-1" value={Math.min(100, Math.round((used / wcap) * 100))} />
+                        <span className={cx('tabular-nums', used > wcap && 'font-medium text-red-600 dark:text-red-400')}>tâches {fmtMinutes(used)} / {fmtHours(wcap)}</span>
                       </div>
                     )}
-                  </div>
-                  <div className="order-last flex w-full gap-0.5 pl-[18px] sm:order-none sm:w-auto sm:pl-0">
-                    {WEEKDAYS.map((d, i) => (
-                      <span
-                        key={d}
-                        className={cx(
-                          'flex h-6 items-center justify-center rounded text-[10px] font-medium max-sm:flex-1 sm:w-7',
-                          c.days.includes(i) ? 'bg-indigo-600 text-white shadow-sm' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
-                        )}
-                      >
-                        {d.slice(0, 2)}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="w-14 text-right text-sm font-medium tabular-nums max-sm:self-start max-sm:pt-1.5 sm:w-16">{fmtHours(commitmentWeeklyMinutes(c))}</span>
-                  <div className="flex max-sm:-mr-2 max-sm:self-start">
-                    <IconButton title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton
-                      title="Supprimer"
-                      className="hover:!text-red-600"
-                      onClick={() => window.confirm(`Supprimer « ${c.title} » ?`) && actions.deleteCommitment(c.id)}
-                    >
-                      <Trash2 />
-                    </IconButton>
-                  </div>
+                  </button>
+                  <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('commitment', { commitment: c })}>
+                    <Pencil />
+                  </IconButton>
+                  <IconButton
+                    title="Supprimer"
+                    className="-ml-1 shrink-0 hover:!text-red-600"
+                    onClick={() => window.confirm(`Supprimer « ${c.title} » ?`) && actions.deleteCommitment(c.id)}
+                  >
+                    <Trash2 />
+                  </IconButton>
                 </div>
               ); })}
             </Card>
