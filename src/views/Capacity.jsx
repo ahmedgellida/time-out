@@ -342,7 +342,7 @@ function ramadanSummary(settings) {
 }
 
 export default function Capacity() {
-  const { state, idx, actions } = useStore();
+  const { state, actions } = useStore();
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
@@ -358,18 +358,6 @@ export default function Capacity() {
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
-  // Charge hebdomadaire nécessaire pour tenir les échéances (travail restant / semaines restantes).
-  const need = state.goals
-    .filter((g) => idx.goalStats[g.id].health !== 'done')
-    .map((g) => {
-      const remaining = idx.tasksByGoal[g.id]
-        .filter((t) => t.status !== 'done')
-        .reduce((s, t) => s + Math.max(0, t.estimatedMinutes - (idx.actualByTask[t.id] || 0)), 0);
-      const weeks = Math.max(1 / 7, (idx.goalStats[g.id].daysLeft + 1) / 7);
-      return { goal: g, remaining, perWeek: Math.round(remaining / weeks) };
-    });
-  const needTotal = need.reduce((s, n) => s + n.perWeek, 0);
-  const load = cap.goalMin ? Math.round((needTotal / cap.goalMin) * 100) : 0;
   const hasSleep = commitments.some((c) => c.type === 'sleep');
 
   return (
@@ -636,33 +624,6 @@ export default function Capacity() {
             <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
           </PhoneFold>
 
-          <Card className="p-4">
-            <SectionTitle icon={Target}>Besoin pour tenir les échéances</SectionTitle>
-            <ul className="space-y-2 text-sm">
-              {need.map((n) => (
-                <li key={n.goal.id} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate">{n.goal.title}</span>
-                  <span className="shrink-0 tabular-nums text-zinc-500">{fmtHours(n.perWeek)}/sem</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-              <div className="mb-1.5 flex justify-between text-xs">
-                <span className="text-zinc-500">Charge requise / capacité</span>
-                <span className="font-semibold tabular-nums">
-                  {fmtHours(needTotal)} / {fmtHours(cap.goalMin)} ({load} %)
-                </span>
-              </div>
-              <ProgressBar value={load} barClass={load > 100 ? 'bg-red-500' : load > 85 ? 'bg-amber-500' : 'bg-emerald-500'} />
-              <p className="mt-2 text-xs text-zinc-500">
-                {load > 100
-                  ? 'Surcharge : augmentez la part allouée, allégez des activités, repoussez une échéance ou réduisez le périmètre.'
-                  : load > 85
-                    ? 'Planning tendu : peu de marge pour les imprévus.'
-                    : 'Capacité suffisante pour tenir les échéances actuelles.'}
-              </p>
-            </div>
-          </Card>
         </section>
       </div>
 
