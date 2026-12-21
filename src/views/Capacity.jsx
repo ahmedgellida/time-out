@@ -8,6 +8,8 @@ import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
+import { holidaysOf } from '../lib/holidays';
+import { HolidaysEditor } from './Habits';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 function Kpi({ icon: Icon, label, value, sub }) {
@@ -305,7 +307,7 @@ function PrayerCard({ settings, days, onChange }) {
 
 /** Résumé des réglages de planification (une ligne). */
 export function planningSummary(settings) {
-  return `${settings.dayStart}–${settings.dayEnd} · ${settings.allocationPct} % aux objectifs · prières ${settings.prayers?.enabled ? 'bloquées' : 'non bloquées'} · Ramadan ${ramadanOf(settings).enabled ? 'adapté' : 'non adapté'}`;
+  return `${settings.dayStart}–${settings.dayEnd} · ${settings.allocationPct} % aux objectifs · fériés ${holidaysOf(settings).enabled ? 'oui' : 'non'} · prières ${settings.prayers?.enabled ? 'bloquées' : 'non bloquées'} · Ramadan ${ramadanOf(settings).enabled ? 'adapté' : 'non adapté'}`;
 }
 
 /** Réglages de planification (créneaux et capacité, prières, Ramadan), affichés dans Paramètres (#104). */
@@ -372,6 +374,10 @@ export function PlanningSettings() {
               />
             </Field>
           </div>
+      <div className="space-y-2">
+        <h4 className="text-sm font-semibold">Jours fériés</h4>
+        <HolidaysEditor value={holidaysOf(settings)} onChange={(holidays) => actions.updateSettings({ holidays })} settings={settings} />
+      </div>
       <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
       <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
     </div>
@@ -524,7 +530,8 @@ export default function Capacity() {
                 </div>
                 <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {nextHoliday && (
-                    <li className="flex items-center gap-3 px-3.5 py-2.5">
+                    <li>
+                      <button type="button" title="Régler les jours fériés" onClick={() => openModal('settings', { section: 'planning' })} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
                         <CalendarRange className="h-4 w-4" />
                       </span>
@@ -534,6 +541,8 @@ export default function Capacity() {
                           Prochain : {nextHoliday.title}, {fmtDate(nextHoliday.from, { day: 'numeric', month: 'short' })}
                         </span>
                       </span>
+                      <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-zinc-400" />
+                      </button>
                     </li>
                   )}
                   {sharedProt.map((p) => (

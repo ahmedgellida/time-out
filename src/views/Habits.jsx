@@ -272,7 +272,7 @@ function HabitCard({ habit, done }) {
 }
 
 /** Jours fériés du Maroc et ponts : activation, effets, exclusions, décalages, rappel de la veille. */
-function HolidaysEditor({ value, onChange, settings }) {
+export function HolidaysEditor({ value, onChange, settings }) {
   const T = todayISO();
   const off = new Set(value.off || []);
   const list = holidayList({ ...settings, holidays: value }, T, true).filter((h) => h.to >= T && h.from <= addDays(T, 365));
@@ -326,7 +326,7 @@ function HolidaysEditor({ value, onChange, settings }) {
           <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 dark:divide-zinc-800 dark:border-zinc-800">
             {list.map((h) => (
               <li key={h.id} className={cx('px-2 py-1.5', off.has(h.key) && 'opacity-50')}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
                   <span className="min-w-0 flex-1">
                     <span className="block">
@@ -338,12 +338,12 @@ function HolidaysEditor({ value, onChange, settings }) {
                       {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
                       {h.religious && (h.confirmed ? ' · date confirmée' : h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j, à confirmer` : ' · date estimée')}
                       {h.key === 'fitr' && !h.confirmed && settings?.ramadan?.shift?.[`ramadan-${h.id.slice(5)}`] ? (
-                        <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé page Solde-time)</span>
+                        <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé dans Paramètres → Planification)</span>
                       ) : null}
                     </span>
                   </span>
                   {!off.has(h.key) && (
-                    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                    <span className="flex basis-full flex-wrap gap-1 pl-6">
                       {h.religious && !h.confirmed && (
                         <>
                           <button type="button" className={mini} onClick={() => shift(h.id, -1)} title="Un jour plus tôt">
@@ -384,14 +384,14 @@ function HolidaysEditor({ value, onChange, settings }) {
 /** Périodes communes à toutes les routines (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
 function SharedPausesModal({ onClose }) {
   const { state, actions } = useStore();
+  const { openModal } = useUI();
   const [pauses, setPauses] = useState(() => (state.settings.habitPauses || []).map((p) => ({ ...p })));
   const [error, setError] = useState('');
-  const [hol, setHol] = useState(() => holidaysOf(state.settings));
   const optedOut = (state.habits || []).filter((h) => !h.archived && h.useSharedPauses === false);
   const save = () => {
     const bad = pausesError(pauses);
     if (bad) return setError(bad);
-    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)), holidays: hol });
+    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)) });
     onClose();
   };
   return (
@@ -413,7 +413,21 @@ function SharedPausesModal({ onClose }) {
           Vacances, voyage, jours fériés… : pendant ces périodes, aucune routine n'est proposée ni rappelée et les séries ne sont pas cassées (les événements datés — anniversaires, déclarations… — restent maintenus). Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
         </p>
         <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
-        <HolidaysEditor value={hol} onChange={setHol} settings={state.settings} />
+        {/* Jours fériés : réglés dans Paramètres → Planification (#105) */}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            openModal('settings', { section: 'planning' });
+          }}
+          className="holidays-link flex w-full items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-left text-sm dark:border-zinc-800"
+        >
+          <span>
+            <span className="font-medium">Jours fériés du Maroc</span>
+            <span className="block text-xs text-zinc-500">{holidaysOf(state.settings).enabled ? 'Pris en compte' : 'Non pris en compte'} · réglés dans Paramètres → Planification</span>
+          </span>
+          <span className="text-indigo-600 dark:text-indigo-400">›</span>
+        </button>
         {optedOut.length > 0 && (
           <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
         )}
