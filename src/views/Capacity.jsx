@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -11,18 +11,6 @@ import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
-
-function Kpi({ icon: Icon, label, value, sub }) {
-  return (
-    <Card className="p-3 sm:p-4">
-      <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-        <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
-      </div>
-      <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight sm:mt-2 sm:text-2xl">{value}</div>
-      {sub && <div className="mt-1 text-xs text-zinc-500 max-sm:line-clamp-2" title={sub}>{sub}</div>}
-    </Card>
-  );
-}
 
 /** Jours en clair : « Tous les jours », « Lun–Ven », « Week-end », « Lun–Jeu », sinon « Ven, Dim ». */
 function daysLabel(days = []) {
@@ -38,7 +26,7 @@ function daysLabel(days = []) {
  * Part de la semaine déjà planifiée (#110) : activités obligatoires et prières, événements, tâches prévues ;
  * le reste est non planifié. Deux pourcentages en clair et une barre des 168 h.
  */
-function PlannedShare({ cap, taskMin, open, onToggle }) {
+function PlannedShare({ cap, taskMin }) {
   const W = 10080;
   const busy = Math.min(cap.busyMin, W);
   const events = Math.min(cap.habitMin || 0, W - busy);
@@ -54,12 +42,7 @@ function PlannedShare({ cap, taskMin, open, onToggle }) {
   ];
   return (
     <Card className="planned-share px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Temps planifié cette semaine</span>
-        <button type="button" onClick={onToggle} aria-expanded={open} className="kpi-toggle flex items-center gap-0.5 text-xs font-medium text-indigo-600 sm:hidden dark:text-indigo-400">
-          Détails <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
-        </button>
-      </div>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Temps planifié cette semaine</span>
       <div className="mt-1.5 grid grid-cols-2 gap-3">
         <div>
           <div className="text-2xl font-semibold tabular-nums tracking-tight">{plannedPct} %</div>
@@ -75,12 +58,19 @@ function PlannedShare({ cap, taskMin, open, onToggle }) {
           <span key={p.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', p.bar)} style={{ width: `${(p.min / W) * 100}%` }} title={`${p.label} : ${fmtHours(p.min)} (${pct(p.min)} %)`} />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300">
-        {parts.filter((p) => p.min > 0 || p.key === 'free').map((p) => (
-          <span key={p.key} className="flex items-center gap-1.5">
-            <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
-            {p.label} <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{pct(p.min)} %</span>
-          </span>
+      {/* Une case par couleur de la barre : heures et part des 168 h (#112). */}
+      <div className="share-tiles mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {parts.map((p) => (
+          <div key={p.key} className="share-tile rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60">
+            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <span className={cx('h-2 w-2 shrink-0 rounded-full', p.bar)} />
+              <span className="truncate">{p.label}</span>
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-semibold tabular-nums">{fmtHours(p.min)}</span>
+              <span className="text-xs tabular-nums text-zinc-500">{pct(p.min)} %</span>
+            </div>
+          </div>
         ))}
       </div>
     </Card>
@@ -412,7 +402,7 @@ export default function Capacity() {
   const [protOpen, setProtOpen] = useState(() => localStorage.getItem(PROT_OPEN) === '1');
   const toggleProt = () => setProtOpen((o) => (localStorage.setItem(PROT_OPEN, o ? '0' : '1'), !o));
   const showProt = protections.length > 0 || protOpen;
-  const [kpiOpen, setKpiOpen] = useState(false);
+
   const [weekOpen, setWeekOpen] = useState(() => localStorage.getItem(WEEK_OPEN) === '1'); // #103
   const toggleWeek = () => setWeekOpen((o) => (localStorage.setItem(WEEK_OPEN, o ? '0' : '1'), !o)); // téléphone : détail des chiffres sous le résumé (#94)
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
@@ -443,19 +433,8 @@ export default function Capacity() {
         </div>
       </div>
 
-      <PlannedShare cap={cap} taskMin={weekTaskMin} open={kpiOpen} onToggle={() => setKpiOpen((o) => !o)} />
+      <PlannedShare cap={cap} taskMin={weekTaskMin} />
 
-      <div className={cx('kpi-grid grid grid-cols-2 gap-3 lg:grid-cols-4', !kpiOpen && 'max-sm:hidden')}>
-        <Kpi icon={Lock} label="Obligatoire / semaine" value={fmtHours(cap.busyMin)} sub={`${Math.round((cap.busyMin / 10080) * 100)} % des 168 h`} />
-        <Kpi icon={Clock} label="Temps libre / semaine" value={fmtHours(cap.freeMin)} sub="24 h × 7 − activités obligatoires" />
-        <Kpi
-          icon={Hourglass}
-          label="Libre exploitable"
-          value={fmtHours(cap.plannableMin)}
-          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}${cap.habitMin ? ` · ${fmtHours(cap.habitMin)} d'événements` : ''}`}
-        />
-        <Kpi icon={Target} label="Disponible pour les objectifs" value={fmtHours(cap.goalMin)} sub={`${settings.allocationPct} % du libre exploitable`} />
-      </div>
 
       {!hasSleep && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
