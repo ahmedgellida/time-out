@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, SlidersHorizontal, Sparkles, Target, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -548,8 +548,15 @@ export default function Capacity() {
           </div>
         </section>
 
-        {/* Réglages + besoin */}
-        <section className="min-w-0 space-y-3 sm:space-y-6">
+        {/* Réglages : un seul bloc replié sur téléphone (#102) */}
+        <section className="settings-group min-w-0">
+          <PhoneFold
+            icon={SlidersHorizontal}
+            title="Réglages"
+            summary={`Capacité ${settings.dayStart}–${settings.dayEnd} · prières ${settings.prayers?.enabled ? 'bloquées' : 'non bloquées'} · Ramadan ${ramadanOf(settings).enabled ? 'adapté' : 'non adapté'}`}
+          >
+          <div className="space-y-3 sm:space-y-6">
+          <div className="max-sm:hidden"><SectionTitle icon={SlidersHorizontal}>Réglages</SectionTitle></div>
           <PhoneFold
             icon={Clock}
             title="Réglages de capacité"
@@ -622,6 +629,8 @@ export default function Capacity() {
           </PhoneFold>
           <PhoneFold icon={Moon} title="Ramadan" summary={ramadanSummary(settings)}>
             <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
+          </PhoneFold>
+          </div>
           </PhoneFold>
 
         </section>
