@@ -9,7 +9,7 @@ import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { holidayEveNotification, holidaysOf } from './holidays';
-import { checkNotification, datesToCheck } from './dateChecks';
+import { OBSERVATION_TIME, checkNotification, datesToCheck, observationNotification } from './dateChecks';
 import { eventNotices } from './eventReminders';
 import { eveningSummary } from './evening';
 import { directionsUrl } from './location';
@@ -435,6 +435,15 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     for (const x of datesToCheck(state.settings, today).filter((y) => y.daysUntil <= 2)) {
       const n = checkNotification(x);
       if (ready(n.key, true)) out.push({ ...n, kind: 'holiday' });
+    }
+  }
+
+  // Soir de l'observation du croissant (#109) : à 20:30 (3 h de fenêtre).
+  {
+    const at = timeToMin(OBSERVATION_TIME);
+    for (const x of datesToCheck(state.settings, today).filter((y) => y.obs === today)) {
+      const n = observationNotification(x);
+      if (ready(n.key, nowMin >= at && nowMin <= at + 180)) out.push({ ...n, kind: 'holiday' });
     }
   }
 

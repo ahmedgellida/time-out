@@ -11,7 +11,7 @@ import { pendingReport, pendingTitle } from './monthlyReport';
 import { departureLabel, departureRisks } from './departures';
 import { DEFAULT_REMINDERS, END_SUFFIX, EARLY_SUFFIX, EXACT_SUFFIX, GRACE, extraAlerts, inQuiet, isNudgeKey, wantsExact } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
-import { checkNotification, datesToCheck } from './dateChecks';
+import { OBSERVATION_TIME, checkNotification, datesToCheck, observationNotification } from './dateChecks';
 import { eventNotices } from './eventReminders';
 import { autoFillNotice } from './taskAnchor';
 import { eveningSummary } from './evening';
@@ -132,6 +132,12 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
     for (const x of datesToCheck(state.settings, date).filter((y) => y.daysUntil === 2)) {
       const n = checkNotification(x);
       push(n.key, at(date, morning), n.title, n.body, n.url);
+    }
+
+    // Soir de l'observation du croissant (#109).
+    for (const x of datesToCheck(state.settings, date).filter((y) => y.obs === date)) {
+      const n = observationNotification(x);
+      push(n.key, at(date, OBSERVATION_TIME), n.title, n.body, n.url);
     }
 
     // Veille d'un jour férié, ou d'un pont.
