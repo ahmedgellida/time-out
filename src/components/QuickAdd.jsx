@@ -19,11 +19,14 @@ const VOICE_ERRORS = {
 };
 
 /** Dictée vocale (fr-FR) : le texte reconnu s'affiche au fil de la parole, sans ajout automatique. */
-function useDictation(onText) {
+export function useDictation(onText, onEnd) {
   const [listening, setListening] = useState(false);
   const rec = useRef(null);
   const cb = useRef(onText);
   cb.current = onText;
+  const endCb = useRef(onEnd);
+  endCb.current = onEnd;
+  const finalText = useRef('');
   useEffect(() => () => rec.current?.abort(), []);
   const stop = () => rec.current?.stop();
   const start = (base) => {
@@ -34,10 +37,12 @@ function useDictation(onText) {
     r.continuous = false;
     r.maxAlternatives = 1;
     const prefix = base.trim() ? `${base.trim()} ` : '';
+    finalText.current = '';
     r.onresult = (e) => {
       let said = '';
       for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
-      cb.current(prefix + said.trim());
+      finalText.current = prefix + said.trim();
+      cb.current(finalText.current);
     };
     r.onerror = (e) => {
       if (e.error !== 'aborted') showToast(VOICE_ERRORS[e.error] || 'La dictée s’est arrêtée : réessayez.', null, 6000);
@@ -45,6 +50,7 @@ function useDictation(onText) {
     r.onend = () => {
       rec.current = null;
       setListening(false);
+      endCb.current?.(finalText.current); // fin de la dictée : texte final (remplissage automatique)
     };
     rec.current = r;
     try {

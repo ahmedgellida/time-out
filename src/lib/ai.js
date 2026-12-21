@@ -500,3 +500,69 @@ export async function suggestMilestoneTasks(goal, milestone, idx, context = {}, 
     model: used,
   };
 }
+
+const SYSTEM_TASKS = `Tu es l'assistant de saisie de l'application Time-Out. L'utilisateur décrit, à l'écrit ou à l'oral (texte dicté, parfois sans ponctuation), une ou plusieurs tâches à planifier.
+Extrais chaque tâche distincte :
+- title : titre court et clair, à l'infinitif ou nominal, sans la date, l'heure ni la durée (ex. « Appeler la banque »).
+- date : AAAA-MM-JJ, calculée à partir de la date du jour fournie (« demain », « jeudi », « le 3 », « la semaine prochaine » = lundi prochain) ; "" si aucune date n'est dite.
+- startTime : HH:MM sur 24 h (« 3 h de l'après-midi » = 15:00, « ce soir » sans heure = "") ; "" si aucune heure n'est dite.
+- estimatedMinutes : durée dite, sinon une estimation réaliste (multiple de 5, entre 5 et 480).
+- goalId : l'identifiant de l'objectif de la liste fournie si la tâche s'y rattache clairement, sinon "".
+- notes : précisions utiles dites par l'utilisateur (lieu, personne, détail), sinon "".
+Ne crée pas de tâche qui n'a pas été demandée. Réponds en français.`;
+
+const TASKS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['tasks'],
+  properties: {
+    tasks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'date', 'startTime', 'estimatedMinutes', 'goalId', 'notes'],
+        properties: {
+          title: { type: 'string' },
+          date: { type: 'string', description: 'AAAA-MM-JJ ou ""' },
+          startTime: { type: 'string', description: 'HH:MM ou ""' },
+          estimatedMinutes: { type: 'integer' },
+          goalId: { type: 'string' },
+          notes: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+/**
+ * Saisie de tâches en langage naturel (tapé ou dicté) : une ou plusieurs tâches prêtes à ajouter.
+ * goals : [{ id, title }] proposés pour le rattachement.
+ * @returns {{ tasks: [{ title, date, startTime, estimatedMinutes, goalId, notes }], cost, model }}
+ */
+export async function suggestTasksFromText(text, goals = [], { provider = getAiProvider(), apiKey = getAiKey(provider), model = getAiModel(provider) } = {}) {
+  if (!apiKey) throw new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} dans Paramètres → Assistant IA pour utiliser la saisie par IA.`);
+  const today = todayISO();
+  const user = [
+    `Aujourd'hui : ${JOURS[new Date(`${today}T12:00:00`).getDay()]} ${today}, il est ${new Date().toTimeString().slice(0, 5)}.`,
+    goals.length ? `Objectifs en cours (id : titre) :\n${goals.map((g) => `${g.id} : ${g.title}`).join('\n')}` : 'Aucun objectif en cours.',
+    `Texte de l'utilisateur : « ${String(text).trim()} »`,
+  ].join('\n');
+  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_TASKS, user, schema: TASKS_SCHEMA });
+  const ids = new Set(goals.map((g) => g.id));
+  const tasks = (Array.isArray(data?.tasks) ? data.tasks : [])
+    .filter((x) => x && typeof x.title === 'string' && x.title.trim())
+    .slice(0, 20)
+    .map((x) => ({
+      title: x.title.trim().slice(0, 200),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x.date : null,
+      startTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(x.startTime || '') ? x.startTime : null,
+      estimatedMinutes: Math.min(720, Math.max(5, Math.round((Number(x.estimatedMinutes) || 30) / 5) * 5)),
+      goalId: ids.has(x.goalId) ? x.goalId : null,
+      notes: typeof x.notes === 'string' ? x.notes.trim() : '',
+    }));
+  if (!tasks.length) throw new AiError('empty', 'Aucune tâche reconnue : reformulez, par exemple « Appeler la banque demain à 10 h ».');
+  return { tasks, cost, model: used };
+}

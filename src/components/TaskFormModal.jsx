@@ -11,6 +11,7 @@ import { commitmentRangeLabel } from '../lib/capacity';
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
 import { LocationField } from './Location';
+import TaskAssist from './TaskAssist';
 import { addPlaceTo, commitmentPlaces } from '../lib/location';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
@@ -156,6 +157,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       }
     >
       <form id="task-form" onSubmit={submit} className="space-y-4">
+        {!editing && <TaskAssist defaults={defaults} onFill={(patch) => setForm((f) => ({ ...f, ...patch }))} onAddedMany={onClose} />}
         <Field label="Titre">
           <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
         </Field>
