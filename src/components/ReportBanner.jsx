@@ -20,7 +20,7 @@ export default function ReportBanner() {
 
   useEffect(() => {
     if (route.view !== 'stats' || !['report', 'report-year'].includes(route.goalId)) return;
-    navigate('stats');
+    navigate('today'); // page Statistiques retirée du menu
     if (route.goalId === 'report-year') openModal('report', { kind: 'year', year: Number(todayISO().slice(0, 4)) - 1 });
     else openModal('report', { ym: previousMonth() });
   }, [route, navigate, openModal]);

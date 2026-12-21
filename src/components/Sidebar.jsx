@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AlertsIndicator from './AlertsIndicator';
-import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
+import { CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
@@ -13,7 +13,7 @@ export const NAV = [
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
   { view: 'capacity', label: 'Solde-time', icon: Hourglass },
   // Vue d'ensemble, Plan long terme et Revue hebdo : retirés du menu (liens en bas de la page Aujourd'hui).
-  { view: 'stats', label: 'Statistiques', icon: BarChart3 },
+  // Statistiques : retirées du menu (indicateurs du mois dans Solde-time).
 ];
 
 /** En ligne ? (suit les évènements online / offline du navigateur). */
