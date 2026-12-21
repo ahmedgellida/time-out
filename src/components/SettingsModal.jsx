@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, ChevronDown, UserRound, CloudUpload, Database, Download, FlaskConical, FolderOpen, Laptop, Palette, RotateCcw, Sparkles, Timer, Upload } from 'lucide-react';
+import { Bell, CalendarClock, ChevronDown, UserRound, CloudUpload, Database, Download, FlaskConical, FolderOpen, Laptop, Palette, RotateCcw, Sparkles, Timer, Upload } from 'lucide-react';
 import { isDemoId } from '../lib/seed';
 import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
@@ -14,6 +14,7 @@ import { getAiKey, providerName } from '../lib/ai';
 import AiSection from './AiSection';
 import { AccountSection, displayName } from './Account';
 import { registry } from '../lib/profiles';
+import { PlanningSettings, planningSummary } from '../views/Capacity';
 
 function BackupSection() {
   const { state, actions } = useStore();
@@ -183,6 +184,7 @@ export default function SettingsModal({ onClose, section = null }) {
     ai: getAiKey() ? `${providerName()} · clé enregistrée sur cet appareil` : 'Aucune clé : facultatif',
     backup: state.settings.backup?.enabled ? `Activée · dernière : ${state.backupInfo?.lastAt ? new Date(state.backupInfo.lastAt).toLocaleDateString('fr-FR') : 'jamais'}` : 'Désactivée',
     data: 'Exporter, importer, exemple, tout effacer',
+    planning: planningSummary(state.settings),
   };
   const set = (k) => (e) => setS((x) => ({ ...x, [k]: Math.max(1, Number(e.target.value) || 1) }));
 
@@ -224,6 +226,10 @@ export default function SettingsModal({ onClose, section = null }) {
       <div className="space-y-2">
         <Fold id="account" open={open} setOpen={setOpen} icon={UserRound} title="Mon compte" hint={hints.account}>
           <AccountSection />
+        </Fold>
+
+        <Fold id="planning" open={open} setOpen={setOpen} icon={CalendarClock} title="Planification" hint={hints.planning}>
+          <PlanningSettings />
         </Fold>
 
         <Fold id="focus" open={open} setOpen={setOpen} icon={Timer} title="Mode Focus (Pomodoro)" hint={hints.focus}>

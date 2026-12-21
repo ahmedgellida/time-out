@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, SlidersHorizontal, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, ChevronRight, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, SlidersHorizontal, Sparkles, Target, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -19,39 +19,6 @@ function Kpi({ icon: Icon, label, value, sub }) {
       <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight sm:mt-2 sm:text-2xl">{value}</div>
       {sub && <div className="mt-1 text-xs text-zinc-500 max-sm:line-clamp-2" title={sub}>{sub}</div>}
     </Card>
-  );
-}
-
-/**
- * Téléphone : carte de réglage repliée en une ligne (titre + état), dépliée d'un geste.
- * Sur ordinateur, la carte est toujours affichée telle quelle.
- */
-function PhoneFold({ icon: Icon, title, summary, children }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div>
-      {!open && (
-        <button
-          type="button"
-          aria-expanded="false"
-          onClick={() => setOpen(true)}
-          className="phone-fold flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm sm:hidden dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          {Icon && <Icon className="h-4 w-4 shrink-0 text-zinc-400" />}
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{title}</span>
-            <span className="block truncate text-xs text-zinc-500">{summary}</span>
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
-        </button>
-      )}
-      <div className={cx(!open && 'max-sm:hidden')}>{children}</div>
-      {open && (
-        <button type="button" aria-expanded="true" onClick={() => setOpen(false)} className="mt-1 w-full py-1.5 text-center text-xs font-medium text-indigo-600 sm:hidden dark:text-indigo-400">
-          Replier
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -102,6 +69,7 @@ function daysLabel(days = []) {
   return run ? `${WEEKDAYS[d[0]]}–${WEEKDAYS[d[d.length - 1]]}` : d.map((x) => WEEKDAYS[x]).join(', ');
 }
 
+const WEEK_OPEN = 'stepstime-week-open'; // « Semaine type » entière affichée (cet appareil)
 const PROT_OPEN = 'stepstime-protections-open'; // section « Jours et plages protégés » dépliée quand elle est vide (cet appareil)
 
 /** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
@@ -335,10 +303,79 @@ function PrayerCard({ settings, days, onChange }) {
   );
 }
 
-function ramadanSummary(settings) {
-  const next = nextRamadan(settings, todayISO());
-  const when = next ? `${todayISO() >= next.from ? 'en cours' : 'prochain'} : ${fmtDate(next.from, { day: 'numeric', month: 'short' })} → ${fmtDate(next.to, { day: 'numeric', month: 'short' })}` : '';
-  return [ramadanOf(settings).enabled ? 'Planning adapté' : 'Non adapté', when].filter(Boolean).join(' · ');
+/** Résumé des réglages de planification (une ligne). */
+export function planningSummary(settings) {
+  return `${settings.dayStart}–${settings.dayEnd} · ${settings.allocationPct} % aux objectifs · prières ${settings.prayers?.enabled ? 'bloquées' : 'non bloquées'} · Ramadan ${ramadanOf(settings).enabled ? 'adapté' : 'non adapté'}`;
+}
+
+/** Réglages de planification (créneaux et capacité, prières, Ramadan), affichés dans Paramètres (#104). */
+export function PlanningSettings() {
+  const { state, actions } = useStore();
+  const { settings } = state;
+  const cap = weeklyCapacity(state.commitments || [], settings, undefined, effectiveProtections(state), effectiveHabits(state));
+  const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
+  return (
+    <div className="planning-settings space-y-5">
+          <div className="space-y-4">
+            <h4 className="text-sm font-semibold">Créneaux et capacité</h4>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Planifier à partir de">
+                <input type="time" className={inputCls} value={settings.dayStart} onChange={setSetting('dayStart')} />
+              </Field>
+              <Field label="Jusqu'à">
+                <input type="time" className={inputCls} value={settings.dayEnd} onChange={setSetting('dayEnd')} />
+              </Field>
+              <Field label="Créneau minimal (min)">
+                <input type="number" min="10" step="5" className={inputCls} value={settings.minSlot} onChange={setSetting('minSlot', true)} />
+              </Field>
+              <Field label="Session max (min)">
+                <input type="number" min="15" step="5" className={inputCls} value={settings.sessionMax} onChange={setSetting('sessionMax', true)} />
+              </Field>
+              <Field label="Pause entre deux tâches (min)" hint="Laissée par « Remplir » entre deux tâches placées dans une activité ou un événement.">
+                <input type="number" min="0" max="60" step="5" className={inputCls} value={settings.fillGap ?? 5} onChange={setSetting('fillGap', true)} />
+              </Field>
+              <label className="col-span-2 flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(settings.autoFill)} onChange={(e) => actions.updateSettings({ autoFill: e.target.checked })} />
+                <span>
+                  <span className="font-medium">Remplir automatiquement chaque matin</span>
+                  <span className="block text-xs text-zinc-500">
+                    À la première ouverture de la journée, les activités et événements qui ont l'option « Remplissage par des tâches élémentaires » reçoivent vos tâches à programmer (à partir de l'heure actuelle). Un bandeau permet d'annuler. Si les rappels sont activés, une notification du matin annonce les sessions prévues.
+                  </span>
+                </span>
+              </label>
+              {settings.autoFill && (
+                <Field
+                  label="Seulement avant (facultatif)"
+                  className="col-span-2"
+                  hint={settings.autoFillUntil ? `Ouverture après ${settings.autoFillUntil} : pas de remplissage ce jour-là.` : 'Vide : à la première ouverture, quelle que soit l’heure.'}
+                >
+                  <div className="flex items-center gap-2">
+                    <input type="time" aria-label="Heure limite du remplissage automatique" className={inputCls} value={settings.autoFillUntil || ''} onChange={(e) => actions.updateSettings({ autoFillUntil: e.target.value || '' })} />
+                    {settings.autoFillUntil && (
+                      <Button size="sm" variant="ghost" onClick={() => actions.updateSettings({ autoFillUntil: '' })}>
+                        Sans limite
+                      </Button>
+                    )}
+                  </div>
+                </Field>
+              )}
+            </div>
+            <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
+              <input
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                className="w-full accent-indigo-600"
+                value={settings.allocationPct}
+                onChange={setSetting('allocationPct', true)}
+              />
+            </Field>
+          </div>
+      <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
+      <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
+    </div>
+  );
 }
 
 export default function Capacity() {
@@ -349,14 +386,15 @@ export default function Capacity() {
   const [protOpen, setProtOpen] = useState(() => localStorage.getItem(PROT_OPEN) === '1');
   const toggleProt = () => setProtOpen((o) => (localStorage.setItem(PROT_OPEN, o ? '0' : '1'), !o));
   const showProt = protections.length > 0 || protOpen;
-  const [kpiOpen, setKpiOpen] = useState(false); // téléphone : détail des chiffres sous le résumé (#94)
+  const [kpiOpen, setKpiOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(() => localStorage.getItem(WEEK_OPEN) === '1'); // #103
+  const toggleWeek = () => setWeekOpen((o) => (localStorage.setItem(WEEK_OPEN, o ? '0' : '1'), !o)); // téléphone : détail des chiffres sous le résumé (#94)
   const sharedProt = effectiveProtections(state).filter((p) => p.shared && !p.holiday);
   const nextHoliday = effectiveProtections(state).filter((p) => p.holiday && p.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0];
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
   const wk = weekDays(todayISO());
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   const T = todayISO();
-  const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
   const hasSleep = commitments.some((c) => c.type === 'sleep');
 
@@ -548,97 +586,36 @@ export default function Capacity() {
           </div>
         </section>
 
-        {/* Réglages : un seul bloc replié sur téléphone (#102) */}
-        <section className="settings-group min-w-0">
-          <PhoneFold
-            icon={SlidersHorizontal}
-            title="Réglages"
-            summary={`Capacité ${settings.dayStart}–${settings.dayEnd} · prières ${settings.prayers?.enabled ? 'bloquées' : 'non bloquées'} · Ramadan ${ramadanOf(settings).enabled ? 'adapté' : 'non adapté'}`}
+        {/* Réglages de planification : déplacés dans Paramètres (#104) */}
+        <section className="min-w-0">
+          <button
+            type="button"
+            onClick={() => openModal('settings', { section: 'planning' })}
+            className="planning-link flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
           >
-          <div className="space-y-3 sm:space-y-6">
-          <div className="max-sm:hidden"><SectionTitle icon={SlidersHorizontal}>Réglages</SectionTitle></div>
-          <PhoneFold
-            icon={Clock}
-            title="Réglages de capacité"
-            summary={`${settings.dayStart} – ${settings.dayEnd} · créneaux ≥ ${settings.minSlot} min · ${settings.allocationPct} % aux objectifs${settings.autoFill ? ' · remplissage auto' : ''}`}
-          >
-          <Card className="space-y-4 p-4">
-            <SectionTitle>Réglages de capacité</SectionTitle>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Planifier à partir de">
-                <input type="time" className={inputCls} value={settings.dayStart} onChange={setSetting('dayStart')} />
-              </Field>
-              <Field label="Jusqu'à">
-                <input type="time" className={inputCls} value={settings.dayEnd} onChange={setSetting('dayEnd')} />
-              </Field>
-              <Field label="Créneau minimal (min)">
-                <input type="number" min="10" step="5" className={inputCls} value={settings.minSlot} onChange={setSetting('minSlot', true)} />
-              </Field>
-              <Field label="Session max (min)">
-                <input type="number" min="15" step="5" className={inputCls} value={settings.sessionMax} onChange={setSetting('sessionMax', true)} />
-              </Field>
-              <Field label="Pause entre deux tâches (min)" hint="Laissée par « Remplir » entre deux tâches placées dans une activité ou un événement.">
-                <input type="number" min="0" max="60" step="5" className={inputCls} value={settings.fillGap ?? 5} onChange={setSetting('fillGap', true)} />
-              </Field>
-              <label className="col-span-2 flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
-                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(settings.autoFill)} onChange={(e) => actions.updateSettings({ autoFill: e.target.checked })} />
-                <span>
-                  <span className="font-medium">Remplir automatiquement chaque matin</span>
-                  <span className="block text-xs text-zinc-500">
-                    À la première ouverture de la journée, les activités et événements qui ont l'option « Remplissage par des tâches élémentaires » reçoivent vos tâches à programmer (à partir de l'heure actuelle). Un bandeau permet d'annuler. Si les rappels sont activés, une notification du matin annonce les sessions prévues.
-                  </span>
-                </span>
-              </label>
-              {settings.autoFill && (
-                <Field
-                  label="Seulement avant (facultatif)"
-                  className="col-span-2"
-                  hint={settings.autoFillUntil ? `Ouverture après ${settings.autoFillUntil} : pas de remplissage ce jour-là.` : 'Vide : à la première ouverture, quelle que soit l’heure.'}
-                >
-                  <div className="flex items-center gap-2">
-                    <input type="time" aria-label="Heure limite du remplissage automatique" className={inputCls} value={settings.autoFillUntil || ''} onChange={(e) => actions.updateSettings({ autoFillUntil: e.target.value || '' })} />
-                    {settings.autoFillUntil && (
-                      <Button size="sm" variant="ghost" onClick={() => actions.updateSettings({ autoFillUntil: '' })}>
-                        Sans limite
-                      </Button>
-                    )}
-                  </div>
-                </Field>
-              )}
-            </div>
-            <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
-              <input
-                type="range"
-                min="10"
-                max="100"
-                step="5"
-                className="w-full accent-indigo-600"
-                value={settings.allocationPct}
-                onChange={setSetting('allocationPct', true)}
-              />
-            </Field>
-          </Card>
-          </PhoneFold>
-
-          <PhoneFold
-            icon={Moon}
-            title="Horaires de prière"
-            summary={`${CITIES[settings.prayers?.city]?.label || ''} · ${settings.prayers?.enabled ? `bloquées (${settings.prayers.duration ?? 15} min)` : 'non bloquées'}`}
-          >
-            <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
-          </PhoneFold>
-          <PhoneFold icon={Moon} title="Ramadan" summary={ramadanSummary(settings)}>
-            <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
-          </PhoneFold>
-          </div>
-          </PhoneFold>
-
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-zinc-400" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Réglages de planification</span>
+              <span className="block truncate text-xs text-zinc-500">{planningSummary(settings)}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+          </button>
         </section>
       </div>
 
       {/* Semaine type */}
       <section>
-        <SectionTitle icon={CalendarRange}>Semaine type</SectionTitle>
+        <SectionTitle
+          icon={CalendarRange}
+          action={
+            <button type="button" onClick={toggleWeek} aria-expanded={weekOpen} className="week-toggle flex items-center gap-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+              {weekOpen ? 'Aujourd’hui seulement' : 'Voir toute la semaine'}
+              <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', weekOpen && 'rotate-180')} />
+            </button>
+          }
+        >
+          {weekOpen ? 'Semaine type' : `Aujourd’hui · ${WEEKDAYS_LONG[cap.days.find((d) => d.date === T)?.weekday ?? 0]}`}
+        </SectionTitle>
         <Card className="p-4">
           <div className="mb-2 ml-24 mr-20 hidden justify-between text-[10px] tabular-nums text-zinc-400 sm:flex">
             {['00h', '03h', '06h', '09h', '12h', '15h', '18h', '21h', '24h'].map((h) => (
@@ -646,8 +623,8 @@ export default function Capacity() {
             ))}
           </div>
           <div className="space-y-2">
-            {cap.days.map((day) => (
-              <div key={day.weekday} className="flex items-center gap-3">
+            {cap.days.filter((day) => weekOpen || day.date === T).map((day) => (
+              <div key={day.weekday} className="week-row flex items-center gap-3">
                 <span className="w-20 shrink-0 text-xs font-medium">{WEEKDAYS_LONG[day.weekday]}</span>
                 <div className="min-w-0 flex-1">
                   <DayTimeline day={day} commitments={commitments} settings={settings} />
