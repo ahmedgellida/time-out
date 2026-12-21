@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarRange, ChevronDown, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarRange, ChevronDown, Lock, Moon, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -342,7 +342,7 @@ export function PlanningSettings() {
 
 export default function Capacity() {
   const { state, actions } = useStore();
-  const { openModal, navigate } = useUI();
+  const { openModal } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
   const [protOpen, setProtOpen] = useState(() => localStorage.getItem(PROT_OPEN) === '1');
@@ -362,19 +362,12 @@ export default function Capacity() {
 
   return (
     <div className="space-y-5 sm:space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-2xl max-sm:hidden">
-          <h1 className="text-2xl font-bold tracking-tight">Solde-time</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
-            à consacrer à vos grands objectifs.
-          </p>
-        </div>
-        <div className="flex gap-2 max-sm:w-full">
-          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => navigate('plan')}>
-            <Sparkles className="h-4 w-4" /> Générer le plan
-          </Button>
-        </div>
+      <div className="max-w-2xl max-sm:hidden">
+        <h1 className="text-2xl font-bold tracking-tight">Solde-time</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
+          à consacrer à vos grands objectifs.
+        </p>
       </div>
 
       <PlannedShare title="Temps planifié cette semaine" busyMin={cap.busyMin} habitMin={cap.habitMin} taskMin={weekTaskMin} />
