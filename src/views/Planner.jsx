@@ -6,6 +6,8 @@ import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
 import { commitmentRangeLabel, commitmentsForDay, effectiveProtections, protectedIntervals, weeklyCapacity } from '../lib/capacity';
 import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
+import TimeOutCountdown from '../components/TimeOutCountdown';
+import { weekShareDetails } from '../lib/shareDetails';
 import { anchorDayLoad, anchorOf, anchorPeriod, fillAllowed, fillAnchor, fillAnchorDays, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
@@ -643,7 +645,20 @@ function DayShare({ date }) {
   if (!day) return null;
   const T = todayISO();
   const title = date === T ? "Temps planifié aujourd'hui" : date === addDays(T, 1) ? 'Temps planifié demain' : `Temps planifié · ${fmtDate(date)}`;
-  return <PlannedShare className="day-share" title={title} total={1440} busyMin={day.busyMin} habitMin={day.habitMin} taskMin={plannedTaskMinutes(state.tasks, date)} />;
+  // Même présentation que Solde-time : cercle, cases cliquables et compte à rebours de la dernière tâche du jour.
+  const details = weekShareDetails(state, { days: [day], busyMin: day.busyMin, habitMin: day.habitMin }, date, date);
+  return (
+    <PlannedShare
+      className="day-share"
+      title={title}
+      total={1440}
+      busyMin={day.busyMin}
+      habitMin={day.habitMin}
+      taskMin={plannedTaskMinutes(state.tasks, date)}
+      details={details}
+      aside={<TimeOutCountdown tasks={state.tasks} date={date} title="Time-Out du jour" />}
+    />
+  );
 }
 
 function DayView({ date }) {

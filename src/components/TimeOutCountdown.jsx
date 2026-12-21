@@ -57,22 +57,25 @@ function Digits({ values, dim }) {
   );
 }
 
-/** Compte à rebours « Time-Out » : temps restant, à la seconde, jusqu'à la fin de la dernière tâche planifiée. */
-export default function TimeOutCountdown({ tasks }) {
-  const last = useMemo(() => lastPlannedTask(tasks), [tasks]);
+/**
+ * Compte à rebours « Time-Out » : temps restant, à la seconde, jusqu'à la fin de la dernière tâche planifiée
+ * (toutes dates confondues, ou seulement le jour `date` si fourni).
+ */
+export default function TimeOutCountdown({ tasks, date, title = 'Time-Out' }) {
+  const last = useMemo(() => lastPlannedTask(date ? (tasks || []).filter((t) => t.date === date) : tasks), [tasks, date]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const head = <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Time-Out</span>;
+  const head = <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>;
   if (!last) {
     return (
       <div className="timeout-countdown">
         {head}
         <Digits dim />
-        <div className="text-xs text-zinc-500">aucune tâche planifiée</div>
+        <div className="text-xs text-zinc-500">aucune tâche planifiée{date ? ' ce jour' : ''}</div>
       </div>
     );
   }
