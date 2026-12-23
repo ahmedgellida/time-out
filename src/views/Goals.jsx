@@ -62,16 +62,18 @@ export default function Goals() {
   const { navigate, openModal } = useUI();
   const year = new Date().getFullYear();
   const active = useMemo(() => state.goals.filter((g) => idx.goalStats[g.id]?.health !== 'done'), [state.goals, idx]);
-  const hero = useMemo(
+  const sorted = useMemo(
     () =>
       [...active].sort(
         (a, b) =>
           (goalYear(a) === year ? 0 : 1) - (goalYear(b) === year ? 0 : 1) ||
           (PRIORITIES[b.priority]?.rank || 0) - (PRIORITIES[a.priority]?.rank || 0) ||
           String(a.deadline).localeCompare(String(b.deadline))
-      )[0],
+      ),
     [active, year]
   );
+  const hero = sorted[0];
+  const others = sorted.slice(1);
   const stages = state.stages || [];
 
   return (
@@ -103,6 +105,34 @@ export default function Goals() {
             <Plus className="h-4 w-4" /> Créer un objectif
           </span>
         </HeroCard>
+      )}
+
+      {others.length > 0 && (
+        <section className="mt-7">
+          <h2 className="text-[22px] font-bold">Mes objectifs en cours</h2>
+          <ul className="mt-3 space-y-2">
+            {others.map((g) => {
+              const st = idx.goalStats[g.id];
+              return (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate('goal', g.id)}
+                    className="flex w-full items-center gap-3 rounded-[19px] border border-zinc-200 bg-white px-4 py-3 text-left hover:border-indigo-300 dark:border-zinc-800 dark:bg-zinc-900"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">Objectif {goalYear(g)}</span>
+                      <span className="block truncate text-[17px] font-bold leading-snug">{g.title}</span>
+                      <GoalBar goal={g} stats={st} className="mt-2" />
+                      <span className="mt-1 block text-sm text-zinc-500">{progressLabel(g, st)}</span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <section className="mt-7">

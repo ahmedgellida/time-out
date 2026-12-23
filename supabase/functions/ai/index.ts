@@ -18,7 +18,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string, d = '') => (Deno.env.get(k) ?? '').trim() || d;
 const num = (k: string, d: number) => {
-  const n = Number(env(k));
+  const raw = env(k);
+  if (raw === '') return d; // secret absent : valeur par défaut (Number('') vaudrait 0)
+  const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : d;
 };
 
