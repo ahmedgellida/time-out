@@ -23,6 +23,7 @@ import { postponeWithUndo, toggleDoneWithUndo } from '../components/Toast';
 import { prayerIntervals } from '../lib/prayer';
 import { useLiveTravel } from '../components/Location';
 import { liveMinutes } from '../lib/travel';
+import { dayConflicts } from '../lib/conflicts';
 
 const VIEW_CHOICES = [
   { v: 'today', l: 'Aujourd’hui' },
@@ -511,7 +512,17 @@ const nowMin = () => {
 };
 
 /** Bloc d'une activité obligatoire ou d'un événement dans la vue Jour, avec ses tâches rattachées. */
-function DayBlock({ b, tasks, onAdd, onFill }) {
+/** Avertissement de trajet impossible sous un élément de la journée. */
+function ConflictNote({ msg, className }) {
+  if (!msg) return null;
+  return (
+    <p role="status" className={cx('day-conflict flex items-start gap-1.5 rounded-md bg-red-50 px-2.5 py-1.5 text-[12px] text-red-700 dark:bg-red-500/10 dark:text-red-300', className)}>
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span>{msg}</span>
+    </p>
+  );
+}
+
+function DayBlock({ b, tasks, onAdd, onFill, conflicts }) {
   const used = tasks.reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0);
   const over = used > b.minutes;
   const Head = b.kind === 'commitment' ? 'a' : 'div';
@@ -540,6 +551,7 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
             <Plus />
           </IconButton>
         </div>
+        <ConflictNote msg={conflicts?.get(`${b.kind === 'habit' ? 'h' : 'c'}:${b.id}`)} className="mx-1.5 mb-1.5" />
         {over && (
           <p className="border-t border-dashed border-red-200 px-3 py-1 text-[11px] text-red-600 dark:border-red-500/30 dark:text-red-400">
             Dépassement de {fmtMinutes(used - b.minutes)} : les tâches prévues ne tiennent pas dans « {b.title} ».
@@ -556,6 +568,7 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <TaskRow task={t} showGoal draggable hideDate slot="phone" />
+                  <ConflictNote msg={conflicts?.get(`t:${t.id}`)} className="mt-1" />
                 </div>
               </div>
             ))}
@@ -671,6 +684,8 @@ function DayView({ date }) {
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
   const prot = protectedIntervals(effectiveProtections(state), date);
   const commits = useDayCommitments(date);
+  // Trajets impossibles entre deux éléments qui se suivent (lieux différents, pas assez de temps).
+  const conflicts = useMemo(() => dayConflicts(state, date), [state, date]);
   const anchorTag = (t) => {
     const k = anchorOf(t);
     const x = k === 'habit' ? state.habits?.find((h) => h.id === t.habitId) : k === 'commitment' ? state.commitments?.find((c) => c.id === t.commitmentId) : null;
@@ -749,7 +764,7 @@ function DayView({ date }) {
           {rows.map(({ k, t, b, p }, i) => [
             i === nowAt && <NowLine key="now" now={now} />,
             k === 'b' ? (
-            <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.fillable ? () => fill(b) : null} />
+            <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.fillable ? () => fill(b) : null} conflicts={conflicts} />
           ) : k === 'p' ? (
             <li key={`p-${p.a}`} className="day-prayer relative flex gap-3">
               <span className="absolute -left-[21px] top-2.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-zinc-50 dark:ring-zinc-950" />
@@ -773,6 +788,7 @@ function DayView({ date }) {
                 <SwipeRow {...swipe(t)}>
                   <TaskRow task={t} showGoal draggable hideDate slot="hide" />
                 </SwipeRow>
+                <ConflictNote msg={conflicts.get(`t:${t.id}`)} className="mt-1" />
                 {anchorTag(t) && <p className="mt-1 text-[11px] text-zinc-500">⏱ {anchorTag(t)}</p>}
                 {inProtected(prot, t) && (
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">

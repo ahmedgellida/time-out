@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarDays, ChevronRight, Flag } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronRight, Flag, AlertTriangle } from 'lucide-react';
+import { dayConflicts } from '../lib/conflicts';
 import { useStore, useUI } from '../store/store';
 import HeroCard from '../components/HeroCard';
+import DayAssistant from '../components/DayAssistant';
 import { cx } from '../components/ui';
 import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
@@ -28,6 +30,7 @@ export default function Home() {
   const nowMin = nowMinutes(now);
 
   const slot = useMemo(() => nextFreeSlot(state, now), [state, now]);
+  const conflicts = useMemo(() => dayConflicts(state, T), [state, T]);
   const suggestion = useMemo(() => (slot ? tasksForSlot(state, slot.minutes, slot.date)[0] || null : null), [state, slot]);
 
   // Éléments du jour : tâches à horaire et rendez-vous / événements à heure fixe (les activités obligatoires restent dans le Calendrier).
@@ -84,6 +87,8 @@ export default function Home() {
 
       <ContactRequestsBanner />
       <IncomingSharesList />
+      {/* Alertes du moment : avancer ou reprogrammer, en tenant compte des trajets et des activités. */}
+      <DayAssistant now={now} />
 
       {slot ? (
         <HeroCard motif="sun" eyebrow={slot.date === T ? 'Prochain créneau libre' : `Prochain créneau libre · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
@@ -131,6 +136,11 @@ export default function Home() {
                       <span className="block text-[15px] text-zinc-500">
                         {[live ? 'En cours' : r.done ? 'Terminé' : null, r.kind === 'event' && r.habit.location?.label, dur(r.end - r.start)].filter(Boolean).join(' · ')}
                       </span>
+                      {!r.done && conflicts.get(r.kind === 'task' ? `t:${r.id}` : `h:${r.habit.id}`) && (
+                        <span role="status" className="mt-1 flex items-start gap-1.5 rounded-md bg-red-50 px-2.5 py-1.5 text-[13px] text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span>{conflicts.get(r.kind === 'task' ? `t:${r.id}` : `h:${r.habit.id}`)}</span>
+                        </span>
+                      )}
                     </button>
                   )}
                 </li>

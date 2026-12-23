@@ -12,6 +12,7 @@ import { holidayEveNotification, holidaysOf } from './holidays';
 import { OBSERVATION_TIME, checkNotification, datesToCheck, observationNotification } from './dateChecks';
 import { eventNotices } from './eventReminders';
 import { eveningSummary } from './evening';
+import { dayConflictList } from './conflicts';
 import { directionsUrl } from './location';
 
 const CFG_KEY = 'stepstime-reminders';
@@ -136,6 +137,19 @@ export function extraAlerts(state, idx, cfg, date) {
   for (const h of habitsForDay(state, date)) {
     if (!h.time || hDone[h.id]?.has(date)) continue;
     depart(`h:${h.id}:${date}`, timeToMin(h.time), Number(h.travelMinutes) || 0, h.title, h.time, h.location, h.locationUrl, { habitId: h.id });
+  }
+
+  // Trajet impossible : alerte 30 min avant le départ nécessaire, pour avancer ou reprogrammer à temps.
+  for (const x of dayConflictList(state, date)) {
+    const leave = x.item.a - (x.need?.min || 0);
+    out.push({
+      key: `x:${x.key}:${x.item.a}`,
+      min: Math.max(0, leave - 30),
+      kind: 'conflict',
+      title: `⚠ Trajet impossible · ${x.item.title}`,
+      body: `${x.msg} Ouvrez Time-Out pour reprogrammer.`,
+      url: './#/today',
+    });
   }
 
   if (c.untimed !== false) {

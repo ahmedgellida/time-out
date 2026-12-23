@@ -194,7 +194,7 @@ export default function ReminderManager() {
                   </a>
                 )}
               </>
-            ) : t.kind === 'deadline' || t.kind === 'holiday' || t.kind === 'event' ? (
+            ) : t.kind === 'deadline' || t.kind === 'holiday' || t.kind === 'event' || t.kind === 'conflict' ? (
               <Button
                 size="sm"
                 variant="primary"
