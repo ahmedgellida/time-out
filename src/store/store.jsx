@@ -415,7 +415,23 @@ export function reducer(state, a) {
       const task = s.tasks.find((t) => t.id === a.taskId);
       if (!task) return s;
       if (task.status === 'planned' || task.status === 'postponed') {
-        s = syncMilestone(updTask(s, task.id, { status: 'in_progress' }), task.milestoneId);
+        // Premier démarrage d'une tâche planifiée (non récurrente) : le planning prend l'heure réelle
+        // de départ ; l'heure prévue est gardée dans plannedStartTime / plannedDate.
+        const patch = { status: 'in_progress' };
+        if (task.date && (task.recurrence || 'none') === 'none') {
+          const d = new Date(a.now);
+          const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          const today = todayISO();
+          if (task.date !== today || task.startTime !== hhmm) {
+            Object.assign(patch, {
+              date: today,
+              startTime: hhmm,
+              plannedDate: task.plannedDate ?? task.date,
+              plannedStartTime: task.plannedStartTime ?? task.startTime ?? null,
+            });
+          }
+        }
+        s = syncMilestone(updTask(s, task.id, withKeep(s, task, patch)), task.milestoneId);
       }
       return {
         ...s,
