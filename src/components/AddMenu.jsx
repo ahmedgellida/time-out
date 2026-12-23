@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { CalendarDays, ChevronRight, Flag, Lightbulb, Mountain, SquareCheckBig, X } from 'lucide-react';
+import { Briefcase, CalendarDays, ChevronRight, Flag, Lightbulb, Mountain, SquareCheckBig, X } from 'lucide-react';
 import { useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
 
 /**
- * Menu « Ajouter » du bouton central : Tâche, Rendez-vous, Idée, Objectif, Palier de vie.
+ * Menu « Ajouter » du bouton central : Tâche, Rendez-vous, Activité obligatoire, Idée, Objectif, Palier de vie.
  * Les valeurs par défaut dépendent de l'onglet actif (date du jour, objectif ou idée ouverts).
  */
 export default function AddMenu({ onClose }) {
@@ -25,6 +25,7 @@ export default function AddMenu({ onClose }) {
       run: () => openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : goalId ? { goalId } : {} }),
     },
     { key: 'rdv', icon: CalendarDays, label: 'Rendez-vous', sub: 'Un créneau à réserver', run: () => openModal('habit', { defaults: { frequency: 'once', ...(goalId ? { goalId } : {}) } }) },
+    { key: 'commitment', icon: Briefcase, label: 'Activité obligatoire', sub: 'Travail, cours… chaque semaine', run: () => openModal('commitment') },
     { key: 'idea', icon: Lightbulb, label: 'Idée', sub: 'Une piste à explorer', run: () => openModal('idea', { defaults: goalId ? { goalId } : {} }) },
     { key: 'goal', icon: Flag, label: 'Objectif', sub: 'Un résultat à atteindre cette année', run: () => openModal('goal') },
     { key: 'stage', icon: Mountain, label: 'Palier de vie', sub: 'Une étape sans date imposée', run: () => openModal('stage') },
