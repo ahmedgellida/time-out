@@ -54,7 +54,7 @@ export default function AutoFillBanner() {
         Remplissage du matin : {done.count} tâche{done.count > 1 ? 's' : ''} élémentaire{done.count > 1 ? 's' : ''} placée{done.count > 1 ? 's' : ''} aujourd'hui
         {done.items.length ? ` (${done.items.map((x) => `${x.title} : ${x.count}`).join(', ')})` : ''}.
       </span>
-      <Button size="sm" onClick={() => navigate('today')}>Voir le planning</Button>
+      <Button size="sm" onClick={() => navigate('calendar')}>Voir le planning</Button>
       <Button
         size="sm"
         onClick={() => {

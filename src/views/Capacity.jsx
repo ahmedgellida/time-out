@@ -12,6 +12,7 @@ import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
 import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
 import MonthKpis from '../components/MonthKpis';
+import DayBilan, { Fold } from '../components/DayBilan';
 import TimeOutCountdown, { lastPlannedTask } from '../components/TimeOutCountdown';
 import { weekShareDetails } from '../lib/shareDetails';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
@@ -385,14 +386,11 @@ export default function Capacity() {
 
   return (
     <div className="space-y-5 sm:space-y-8">
-      <div className="max-w-2xl max-sm:hidden">
-        <h1 className="text-2xl font-bold tracking-tight">Mon bilan</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
-          à consacrer à vos grands objectifs.
-        </p>
-      </div>
+      {/* Maquette 01 : bilan du jour en tête ; le reste dans des sections repliables (décision du 22/12/2026). */}
+      <DayBilan />
 
+      <div className="mx-auto max-w-xl space-y-3">
+        <Fold id="bilan-countdown" title="Time-Out et temps planifié" hint="Compte à rebours jusqu’à la fin de la dernière tâche, part du temps planifié">
       <PlannedShare
         title={horizon.title}
         total={horizon.total || 10080}
@@ -402,8 +400,19 @@ export default function Capacity() {
         details={weekShareDetails(state, horizon.cap, horizon.from, horizon.to)}
         aside={<TimeOutCountdown tasks={state.tasks} />}
       />
-
+        </Fold>
+        <Fold id="bilan-month" title="Ce mois-ci" hint="Temps investi, tâches terminées, écart aux estimations, jours actifs">
       <MonthKpis />
+        </Fold>
+      </div>
+
+      <div className="max-w-2xl pt-2">
+        <h2 className="text-lg font-bold">Mes activités et ma capacité</h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
+          à consacrer à vos grands objectifs.
+        </p>
+      </div>
 
 
       {!hasSleep && (

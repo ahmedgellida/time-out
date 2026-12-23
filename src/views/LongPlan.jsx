@@ -235,7 +235,7 @@ export default function LongPlan() {
       {applied != null && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
           <CheckCircle2 className="h-4 w-4" /> {applied} sessions programmées dans le planificateur.
-          <Button size="sm" onClick={() => navigate('today')}>Voir le planificateur</Button>
+          <Button size="sm" onClick={() => navigate('calendar')}>Voir le planificateur</Button>
           {backup && (
             <Button size="sm" variant="ghost" onClick={undo}>
               <Undo2 className="h-3.5 w-3.5" /> Annuler

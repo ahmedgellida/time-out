@@ -1,10 +1,14 @@
-// Assistant IA (clé API de l'utilisateur) : propose les étapes, leurs dates et les tâches chiffrées d'un objectif.
-// Appel direct du navigateur vers le fournisseur choisi, avec la clé de l'utilisateur :
+// Assistant IA : propose les étapes, leurs dates et les tâches chiffrées d'un objectif, et saisit des tâches.
+// - IA Time-Out (incluse) : fonction Supabase « ai » appelée avec la session du compte ; la clé Anthropic
+//   reste sur le serveur, qui applique un quota mensuel par compte (voir supabase/functions/ai).
+// Sinon, appel direct du navigateur vers le fournisseur choisi, avec la clé de l'utilisateur :
 // - Anthropic (Claude) : SDK officiel, sortie JSON structurée ;
 // - DeepSeek, Google Gemini, Groq, OpenRouter : API compatible OpenAI (chat/completions, mode JSON).
 // Les clés restent sur l'appareil (localStorage, une par fournisseur), ni synchronisées ni sauvegardées.
 import Anthropic from '@anthropic-ai/sdk';
 import { addDays, diffDays, todayISO } from './dates';
+import { getConfig, isConfigured, providerOf } from './sync';
+import { getClient } from './supabaseSync';
 
 /** Modèles Claude proposés, avec leur prix public ($ par million de jetons : entrée / sortie). */
 export const AI_MODELS = {
@@ -19,6 +23,8 @@ export const DEFAULT_AI_MODEL = 'claude-opus-5-5';
  * defaultModel : proposé tant que la liste des modèles n'a pas été chargée (les noms changent : bouton « Charger les modèles »).
  */
 export const PROVIDERS = {
+  // IA incluse : passe par la fonction Supabase « ai » (clé du service côté serveur, quota mensuel par compte).
+  timeout: { label: 'IA Time-Out (incluse)', note: 'Sans clé · avec votre compte Time-Out connecté', server: true, keyHint: '', defaultModel: 'Time-Out' },
   anthropic: { label: 'Anthropic (Claude)', note: 'Payant · le plus précis', keyUrl: 'https://console.anthropic.com/settings/keys', keyHint: 'sk-ant-…', defaultModel: DEFAULT_AI_MODEL },
   gemini: {
     label: 'Google Gemini',
@@ -62,20 +68,33 @@ export const PROVIDERS = {
     pick: (ids) => ids.find((m) => /flash/.test(m)) || ids.find((m) => /chat/.test(m)) || ids[0],
   },
 };
-export const DEFAULT_PROVIDER = 'anthropic';
+export const DEFAULT_PROVIDER = 'timeout';
 
 // Clé et modèle par fournisseur (l'ancienne clé Anthropic garde son emplacement d'origine).
 const keySlot = (p) => (p === 'anthropic' ? 'stepstime-ai-key' : `stepstime-ai-key:${p}`);
 const modelSlot = (p) => (p === 'anthropic' ? 'stepstime-ai-model' : `stepstime-ai-model:${p}`);
 
+/** Fournisseur choisi ; sinon Anthropic si une clé existe déjà (anciens réglages), sinon l'IA incluse. */
 export const getAiProvider = () => {
   const p = localStorage.getItem('stepstime-ai-provider');
-  return PROVIDERS[p] ? p : DEFAULT_PROVIDER;
+  if (PROVIDERS[p]) return p;
+  return localStorage.getItem(keySlot('anthropic')) ? 'anthropic' : DEFAULT_PROVIDER;
 };
 export const setAiProvider = (p) => localStorage.setItem('stepstime-ai-provider', p);
-export const getAiKey = (p = getAiProvider()) => localStorage.getItem(keySlot(p)) || '';
-export const setAiKey = (k, p = getAiProvider()) => (k ? localStorage.setItem(keySlot(p), k.trim()) : localStorage.removeItem(keySlot(p)));
+/** Compte Time-Out (Supabase) connecté sur cet appareil ? */
+export const timeoutConnected = () => {
+  const cfg = getConfig();
+  return providerOf(cfg) === 'supabase' && isConfigured(cfg);
+};
+/** Clé du fournisseur ; pour l'IA incluse, « compte » si le compte est connecté (pas de clé à saisir). */
+export const getAiKey = (p = getAiProvider()) => (p === 'timeout' ? (timeoutConnected() ? 'compte' : '') : localStorage.getItem(keySlot(p)) || '');
+export const setAiKey = (k, p = getAiProvider()) => {
+  if (p === 'timeout') return;
+  if (k) localStorage.setItem(keySlot(p), k.trim());
+  else localStorage.removeItem(keySlot(p));
+};
 export const getAiModel = (p = getAiProvider()) => {
+  if (p === 'timeout') return PROVIDERS.timeout.defaultModel;
   const m = localStorage.getItem(modelSlot(p));
   if (p === 'anthropic') return AI_MODELS[m] ? m : DEFAULT_AI_MODEL;
   return m || PROVIDERS[p].defaultModel;
@@ -83,16 +102,18 @@ export const getAiModel = (p = getAiProvider()) => {
 export const setAiModel = (m, p = getAiProvider()) => localStorage.setItem(modelSlot(p), m);
 export const looksLikeKey = (k, p = getAiProvider()) => {
   const v = (k || '').trim();
+  if (p === 'timeout') return true;
   return p === 'anthropic' ? /^sk-ant-[\w-]{20,}$/.test(v) : /^[\w.-]{16,}$/.test(v);
 };
 export const providerName = (p = getAiProvider()) => PROVIDERS[p]?.label.split(' (')[0] || p;
 
 /** Libellé court du modèle utilisé (affichage du coût). */
-export const modelLabel = (model, p = getAiProvider()) => (p === 'anthropic' ? AI_MODELS[model]?.label.split(' (')[0] || model : `${providerName(p)} · ${model}`);
+export const modelLabel = (model, p = getAiProvider()) => (p === 'timeout' ? 'IA Time-Out' : p === 'anthropic' ? AI_MODELS[model]?.label.split(' (')[0] || model : `${providerName(p)} · ${model}`);
 
 /** Coût estimé en dollars d'une réponse ; 0 pour une offre gratuite. */
 export function costOf(usage, model, p = 'anthropic') {
   if (!usage) return null;
+  if (p === 'timeout') return 0; // compris dans le compte (quota mensuel)
   if (p !== 'anthropic') {
     if (PROVIDERS[p]?.free) return 0;
     const pr = PROVIDERS[p]?.price || { input: 0, output: 0 };
@@ -107,6 +128,7 @@ export function costOf(usage, model, p = 'anthropic') {
 export async function listModels(p, apiKey) {
   const P = PROVIDERS[p];
   if (p === 'anthropic') return Object.keys(AI_MODELS);
+  if (p === 'timeout') return [PROVIDERS.timeout.defaultModel];
   let res;
   try {
     res = await fetch(`${P.base}/models`, { headers: { Authorization: `Bearer ${apiKey}` } });
@@ -169,7 +191,7 @@ Règles :
  * @returns {{ summary, milestones: [{ title, targetDate, tasks: [{ title, minutes, recurrence }] }], cost, model }}
  */
 export async function suggestGoalPlan(goal, context = {}, { provider = getAiProvider(), apiKey = getAiKey(provider), model = getAiModel(provider) } = {}) {
-  if (!apiKey) throw new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} pour utiliser l’assistant.`);
+  if (!apiKey) throw noKeyError(provider);
   const lines = [
     `Objectif : ${goal.title}`,
     goal.description ? `Description : ${goal.description}` : null,
@@ -181,14 +203,15 @@ export async function suggestGoalPlan(goal, context = {}, { provider = getAiProv
     context.existingSteps?.length ? `Étapes déjà envisagées par l'utilisateur (à reprendre ou améliorer) : ${context.existingSteps.join(' ; ')}` : null,
   ].filter(Boolean);
 
-  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM, user: lines.join('\n'), schema: SCHEMA });
+  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM, user: lines.join('\n'), schema: SCHEMA, kind: 'plan' });
   return { ...normalizePlan(data, goal), cost, model: used };
 }
 
 const clientFor = (apiKey) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
 
 /** Appel avec sortie JSON : Claude (structured outputs, repli serveur en cas de refus) ou API compatible OpenAI. */
-async function callJson({ provider = 'anthropic', apiKey, model, system, user, schema }) {
+async function callJson({ provider = 'anthropic', apiKey, model, system, user, schema, kind = 'plan' }) {
+  if (provider === 'timeout') return callServer({ kind, system, user, schema });
   if (!model) throw new AiError('nomodel', 'Choisissez un modèle dans Paramètres → Assistant IA (bouton « Charger les modèles »).');
   if (provider !== 'anthropic') return callOpenAiCompatible({ provider, apiKey, model, system, user, schema });
   const client = clientFor(apiKey);
@@ -209,6 +232,63 @@ async function callJson({ provider = 'anthropic', apiKey, model, system, user, s
   if (res.stop_reason === 'max_tokens') throw new AiError('truncated', 'Réponse incomplète : relancez, ou simplifiez la description.');
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   return { data: parseJson(text), cost: costOf(res.usage, model, 'anthropic'), model: res.model || model };
+}
+
+/** Message quand l'assistant n'est pas prêt : compte à connecter (IA incluse) ou clé à saisir. */
+export function noKeyError(provider = getAiProvider(), usage = 'l’assistant') {
+  if (provider === 'timeout')
+    return new AiError('nokey', `Connectez-vous à votre compte Time-Out (Paramètres → Mon compte) pour utiliser ${usage} : l'IA est incluse, sans clé.`);
+  return new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} dans Paramètres → Assistant IA pour utiliser ${usage}.`);
+}
+
+/** Dernier quota connu (IA incluse) : { plan, used, limit, resetsAt }. */
+let lastQuota = null;
+export const lastAiQuota = () => lastQuota;
+
+/** Appel de la fonction Supabase « ai » avec la session du compte ; erreurs traduites en AiError. */
+async function invokeAi(body) {
+  if (!timeoutConnected()) throw noKeyError('timeout');
+  let client;
+  try {
+    client = await getClient(getConfig());
+  } catch {
+    throw noKeyError('timeout');
+  }
+  let data;
+  let error;
+  try {
+    ({ data, error } = await client.functions.invoke('ai', { body }));
+  } catch {
+    throw new AiError('network', 'Connexion impossible : vérifiez votre accès à Internet.');
+  }
+  if (error) {
+    let info = {};
+    const status = error.context?.status || 0;
+    try {
+      info = (await error.context?.json?.()) || {};
+    } catch {
+      /* corps illisible */
+    }
+    if (info.quota) lastQuota = info.quota;
+    if (error.name === 'FunctionsFetchError') throw new AiError('network', 'Connexion impossible : vérifiez votre accès à Internet.');
+    if (status === 404) throw new AiError('config', "L'IA Time-Out n'est pas encore activée sur le serveur. Choisissez un autre fournisseur dans Paramètres → Assistant IA.");
+    if (status === 401) throw new AiError('auth', info.error || 'Session expirée : reconnectez-vous à votre compte Time-Out (Paramètres → Mon compte).');
+    if (status === 429) throw new AiError(info.code === 'rate' ? 'rate' : 'quota', info.error || 'Quota IA atteint.');
+    throw new AiError(info.code || 'api', info.error || `Erreur du service IA (${status || '?'}) : réessayez plus tard.`);
+  }
+  if (data?.quota) lastQuota = data.quota;
+  return data || {};
+}
+
+async function callServer({ kind, system, user, schema }) {
+  const out = await invokeAi({ kind, system, user, schema });
+  return { data: parseJson(out.text), cost: 0, model: out.model || 'Time-Out', quota: out.quota || null };
+}
+
+/** Quota du mois pour l'IA incluse (sans appeler le modèle). */
+export async function getAiQuota() {
+  const out = await invokeAi({ kind: 'quota' });
+  return out.quota || null;
 }
 
 /** Extrait l'objet JSON d'une réponse (tolère un bloc ```json ou un raisonnement <think> avant). */
@@ -339,6 +419,14 @@ function toAiError(e) {
 
 /** Vérifie la clé : liste des modèles (compatible OpenAI) ou petit appel (Anthropic). */
 export async function testAiKey(apiKey, model, p = getAiProvider()) {
+  if (p === 'timeout') {
+    try {
+      const quota = await getAiQuota();
+      return { ok: true, cost: 0, models: [PROVIDERS.timeout.defaultModel], quota };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
   if (p !== 'anthropic') {
     try {
       const models = await listModels(p, apiKey);
@@ -408,7 +496,7 @@ Règles :
 
 /** Propositions pour un objectif existant : { summary, milestones: [{ ref, milestoneId|null, title, targetDate, tasks }] } */
 export async function suggestGoalUpdate(goal, idx, context = {}, { provider = getAiProvider(), apiKey = getAiKey(provider), model = getAiModel(provider) } = {}) {
-  if (!apiKey) throw new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} pour utiliser l’assistant.`);
+  if (!apiKey) throw noKeyError(provider);
   const today = todayISO();
   const { text, refs } = describeGoal(goal, idx, today);
   const schema = {
@@ -440,7 +528,7 @@ export async function suggestGoalUpdate(goal, idx, context = {}, { provider = ge
   ]
     .filter(Boolean)
     .join('\n');
-  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_GOAL, user, schema });
+  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_GOAL, user, schema, kind: 'goal' });
   const from = goal.startDate > today ? goal.startDate : today;
   const base = normalizePlan(data, { ...goal, startDate: from > goal.deadline ? goal.deadline : from });
   // normalizePlan ne garde pas « ref » : on le recolle dans l'ordre (mêmes filtres de titre).
@@ -462,7 +550,7 @@ Si la date cible est dépassée ou intenable, propose une nouvelle date (AAAA-MM
 
 /** Propositions pour une étape : { summary, targetDate, tasks } ; replace = redécoupage des tâches restantes. */
 export async function suggestMilestoneTasks(goal, milestone, idx, context = {}, { provider = getAiProvider(), apiKey = getAiKey(provider), model = getAiModel(provider) } = {}) {
-  if (!apiKey) throw new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} pour utiliser l’assistant.`);
+  if (!apiKey) throw noKeyError(provider);
   const today = todayISO();
   const ts = idx.tasksByMilestone[milestone.id] || [];
   const actual = idx.actualByTask || {};
@@ -489,7 +577,7 @@ export async function suggestMilestoneTasks(goal, milestone, idx, context = {}, 
     required: ['summary', 'targetDate', 'tasks'],
     properties: { summary: SCHEMA.properties.summary, targetDate: { type: 'string', description: 'AAAA-MM-JJ' }, tasks: { type: 'array', items: TASK_ITEM } },
   };
-  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_MILESTONE, user, schema });
+  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_MILESTONE, user, schema, kind: 'milestone' });
   const from = today < goal.deadline ? today : goal.deadline;
   const n = normalizePlan({ summary: data?.summary, milestones: [{ title: milestone.title, targetDate: data?.targetDate, tasks: data?.tasks }] }, { ...goal, startDate: from });
   return {
@@ -543,14 +631,14 @@ const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 's
  * @returns {{ tasks: [{ title, date, startTime, estimatedMinutes, goalId, notes }], cost, model }}
  */
 export async function suggestTasksFromText(text, goals = [], { provider = getAiProvider(), apiKey = getAiKey(provider), model = getAiModel(provider) } = {}) {
-  if (!apiKey) throw new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} dans Paramètres → Assistant IA pour utiliser la saisie par IA.`);
+  if (!apiKey) throw noKeyError(provider, 'la saisie par IA');
   const today = todayISO();
   const user = [
     `Aujourd'hui : ${JOURS[new Date(`${today}T12:00:00`).getDay()]} ${today}, il est ${new Date().toTimeString().slice(0, 5)}.`,
     goals.length ? `Objectifs en cours (id : titre) :\n${goals.map((g) => `${g.id} : ${g.title}`).join('\n')}` : 'Aucun objectif en cours.',
     `Texte de l'utilisateur : « ${String(text).trim()} »`,
   ].join('\n');
-  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_TASKS, user, schema: TASKS_SCHEMA });
+  const { data, cost, model: used } = await callJson({ provider, apiKey, model, system: SYSTEM_TASKS, user, schema: TASKS_SCHEMA, kind: 'tasks' });
   const ids = new Set(goals.map((g) => g.id));
   const tasks = (Array.isArray(data?.tasks) ? data.tasks : [])
     .filter((x) => x && typeof x.title === 'string' && x.title.trim())

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { GripVertical, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { uid, useStore, useUI } from '../store/store';
-import { AiError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
+import { AiError, noKeyError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
 import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { effectiveHabits } from '../lib/habits';
 import { CATEGORIES, PRIORITIES } from '../lib/constants';
 import { addDays, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { Button, DurationInput, Field, IconButton, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
+import { goalYear, orderedStages } from '../lib/stages';
 
 const KINDS = [
   ['once', 'Ponctuelle'],
@@ -123,23 +124,37 @@ function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
       ))}
       <p className="text-[11px] text-zinc-400">
         {plan.milestones.length} étapes · {plan.milestones.reduce((s, m) => s + m.tasks.length, 0)} tâches · ~{fmtMinutes(total)} de travail ponctuel
-        {plan.cost != null ? ` · coût de la proposition : ${plan.cost === 0 ? 'gratuit' : fmtUsd(plan.cost)} (${modelLabel(plan.model || plan.modelId, plan.provider)})` : ''}
+        {plan.cost != null ? ` · coût de la proposition : ${plan.cost === 0 ? (plan.provider === 'timeout' ? 'inclus' : 'gratuit') : fmtUsd(plan.cost)} (${modelLabel(plan.model || plan.modelId, plan.provider)})` : ''}
       </p>
     </div>
   );
 }
 
-export default function GoalFormModal({ goal, onClose }) {
+export default function GoalFormModal({ goal, defaults = {}, onClose }) {
   const { state, actions } = useStore();
   const { navigate } = useUI();
   const editing = Boolean(goal);
-  const [form, setForm] = useState(
-    goal || {
+  const [form, setForm] = useState(() => {
+    if (goal) return { track: 'steps', target: '', unit: '', count: 0, stageId: '', ...goal, year: goalYear(goal) };
+    // Maquette 06 : un objectif se rattache à une année ; sans date précise, son échéance est la fin de l'année.
+    const year = Number(defaults.year) || new Date().getFullYear();
+    const T = todayISO();
+    return {
       title: '', description: '', category: 'work', priority: 'medium',
-      startDate: todayISO(), deadline: addDays(todayISO(), 30),
+      startDate: String(year) <= T.slice(0, 4) ? T : `${year}-01-01`, deadline: `${year}-12-31`, year,
+      track: 'steps', target: '', unit: '', count: 0, stageId: defaults.stageId || '',
       estimateMode: 'auto', manualEstimateMinutes: 600, autoValidate: true,
-    }
-  );
+    };
+  });
+  // Changer d'année recale l'échéance au 31 décembre (et le début dans l'année si besoin).
+  const setYear = (y) =>
+    setForm((f) => {
+      const T = todayISO();
+      let start = f.startDate;
+      if (start.slice(0, 4) !== String(y)) start = String(y) === T.slice(0, 4) ? T : `${y}-01-01`;
+      return { ...f, year: y, deadline: `${y}-12-31`, startDate: start };
+    });
+  const stageList = orderedStages(state.stages || []).all;
   const [steps, setSteps] = useState(['', '']);
   const [taskRows, setTaskRows] = useState([]);
   const [aiPlan, setAiPlan] = useState(null);
@@ -171,12 +186,22 @@ export default function GoalFormModal({ goal, onClose }) {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le titre est obligatoire.');
     if (form.deadline < form.startDate) return setError("L'échéance doit être postérieure à la date de début.");
+    if (form.track === 'quantity' && !(Number(form.target) > 0)) return setError('Indiquez la cible à atteindre (par exemple 20).');
     const rows = taskRows.filter((r) => r.title.trim());
     for (const r of rows) {
       if (r.kind !== 'once' && !r.date) return setError(`« ${r.title.trim()} » : indiquez la date de départ de la récurrence.`);
       if (r.date && (r.date < form.startDate || r.date > form.deadline)) return setError(`« ${r.title.trim()} » : la date doit être comprise dans la période de l'objectif.`);
     }
-    const data = { ...form, title: form.title.trim(), manualEstimateMinutes: Number(form.manualEstimateMinutes) || 0 };
+    const data = {
+      ...form,
+      title: form.title.trim(),
+      manualEstimateMinutes: Number(form.manualEstimateMinutes) || 0,
+      year: Number(form.year) || goalYear(form),
+      target: form.track === 'quantity' ? Number(form.target) || 0 : form.target ? Number(form.target) : '',
+      count: Math.max(0, Number(form.count) || 0),
+      unit: (form.unit || '').trim(),
+      stageId: form.stageId || null,
+    };
     let id = goal?.id;
     if (editing) {
       actions.updateGoal(goal.id, data, { source: 'manual', reason });
@@ -238,10 +263,86 @@ export default function GoalFormModal({ goal, onClose }) {
         <Field label="Titre">
           <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Obtenir la certification AWS" />
         </Field>
+        <Field label="Année">
+          <select className={inputCls} value={form.year} onChange={(e) => setYear(Number(e.target.value))}>
+            {[...new Set([...Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 1 + i), Number(form.year)])]
+              .sort((a, b) => a - b)
+              .map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+          </select>
+        </Field>
+        <div>
+          <div className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">Mode de suivi</div>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-indigo-50/70 p-1 dark:bg-indigo-500/10" role="radiogroup" aria-label="Mode de suivi">
+            {[
+              ['quantity', 'Quantité'],
+              ['steps', 'Étapes'],
+            ].map(([k, l]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={form.track === k}
+                onClick={() => setForm((f) => ({ ...f, track: k }))}
+                className={cx('h-10 rounded-lg text-sm font-bold transition', form.track === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 dark:text-zinc-300')}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[11px] text-zinc-500">{form.track === 'quantity' ? 'Une cible chiffrée : « 20 avis », « 12 séances »… Barre continue.' : 'Des étapes à valider une à une. Barre segmentée.'}</p>
+        </div>
+        {form.track === 'quantity' && (
+          <div className="grid grid-cols-[1fr_2fr] gap-3">
+            <Field label="Cible">
+              <input type="number" min="1" inputMode="numeric" className={inputCls} value={form.target} onChange={set('target')} placeholder="20" />
+            </Field>
+            <Field label="Unité">
+              <input className={inputCls} value={form.unit} maxLength={30} onChange={set('unit')} placeholder="avis" />
+            </Field>
+            {editing && (
+              <Field label="Déjà atteint" className="col-span-2">
+                <input type="number" min="0" inputMode="numeric" className={inputCls} value={form.count} onChange={set('count')} />
+              </Field>
+            )}
+          </div>
+        )}
+        <Field label="Palier lié (facultatif)">
+          <select className={inputCls} value={form.stageId || ''} onChange={set('stageId')}>
+            <option value="">Aucun</option>
+            {stageList.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.title}
+                {st.passedAt ? ' (franchi)' : ''}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {/* Décision 2 : dates facultatives (sinon fin de l'année), utilisées par la planification automatique. */}
+        <details className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" open={editing && goal.deadline !== `${goalYear(goal)}-12-31` ? true : undefined}>
+          <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-400">
+            Dates précises (facultatif) : du {fmtDate(form.startDate)} au {fmtDate(form.deadline)}
+          </summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+          <Field label="Date de début" className="col-span-2 sm:col-span-1">
+            <input type="date" className={inputCls} value={form.startDate} onChange={set('startDate')} required />
+          </Field>
+          <Field label="Échéance cible" className="col-span-2 sm:col-span-1">
+            <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
+          </Field>
+          </div>
+        </details>
+        <details className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+          <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-400">Plus d’options : description, catégorie, priorité</summary>
+          <div className="mt-3 space-y-4">
         <Field label="Description">
           <textarea rows={2} className={inputCls} value={form.description} onChange={set('description')} placeholder="Pourquoi cet objectif compte-t-il ?" />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
           <Field label="Catégorie">
             <select className={inputCls} value={form.category} onChange={set('category')}>
               {Object.entries(CATEGORIES).map(([k, v]) => (
@@ -256,13 +357,9 @@ export default function GoalFormModal({ goal, onClose }) {
               ))}
             </select>
           </Field>
-          <Field label="Date de début" className="col-span-2 sm:col-span-1">
-            <input type="date" className={inputCls} value={form.startDate} onChange={set('startDate')} required />
-          </Field>
-          <Field label="Échéance cible" className="col-span-2 sm:col-span-1">
-            <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
-          </Field>
-        </div>
+            </div>
+          </div>
+        </details>
         {dateChanged && (
           <Field label={form.deadline > goal.deadline ? 'Raison du report (facultatif)' : 'Raison du changement (facultatif)'} hint="Gardée dans l'historique des reports de l'objectif.">
             <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : imprévu professionnel, estimation trop optimiste…" />
@@ -314,10 +411,15 @@ export default function GoalFormModal({ goal, onClose }) {
             </div>
             {!aiPlan && !aiState.error && (
               <p className="mt-1.5 text-[11px] text-zinc-500">
-                À partir du titre, de la description et des dates, avec votre temps disponible. Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.
+                À partir du titre, de la description et des dates, avec votre temps disponible.{' '}
+                {PROVIDERS[getAiProvider()].server
+                  ? 'Avec l’IA Time-Out incluse (quota mensuel de votre compte).'
+                  : 'Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.'}
               </p>
             )}
-            {aiState.error === 'nokey' ? (
+            {aiState.error === 'nokey' && PROVIDERS[getAiProvider()].server ? (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{noKeyError().message}</p>
+            ) : aiState.error === 'nokey' ? (
               <div className="mt-2 space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
                 <p>
                   Collez votre clé API {providerName()} (créée sur{' '}
@@ -353,7 +455,7 @@ export default function GoalFormModal({ goal, onClose }) {
           </div>
         )}
 
-        {!editing && !aiPlan && (
+        {!editing && !aiPlan && form.track === 'steps' && (
           <div>
             <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes</div>
             <div className="space-y-2">

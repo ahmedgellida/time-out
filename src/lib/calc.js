@@ -91,6 +91,8 @@ export function buildIndex(state, today = todayISO()) {
     let progress;
     if (ms.length) progress = Math.round(ms.reduce((s, m) => s + milestoneStats[m.id].progress, 0) / ms.length);
     else progress = ts.length ? Math.round((tasksDone / ts.length) * 100) : 0;
+    // Suivi par quantité (maquette 06) : « 12 avis sur 20 ».
+    if (g.track === 'quantity' && Number(g.target) > 0) progress = Math.min(100, Math.round(((Number(g.count) || 0) / Number(g.target)) * 100));
 
     const estimated = g.estimateMode === 'manual' ? g.manualEstimateMinutes || 0 : sumEst(ts);
     const actual = sumAct(ts);

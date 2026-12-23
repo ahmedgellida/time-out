@@ -261,7 +261,7 @@ export default function Dashboard() {
           <SectionTitle
             icon={CalendarCheck}
             action={
-              <Button size="sm" variant="ghost" onClick={() => navigate('today')}>
+              <Button size="sm" variant="ghost" onClick={() => navigate('calendar')}>
                 Planificateur
               </Button>
             }

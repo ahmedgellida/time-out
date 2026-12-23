@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AlertsIndicator from './AlertsIndicator';
-import { CalendarDays, Cloud, CloudOff, Flag, PieChart, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
+import { CalendarDays, Cloud, CloudOff, Flag, Lightbulb, PieChart, RefreshCw, Moon, Settings, Sun } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
@@ -8,11 +8,12 @@ import { useSyncStatus } from './SyncSection';
 import { AccountChip } from './Account';
 
 export const NAV = [
-  // Charte Time-out : trois onglets, Agenda · Objectifs · Bilan.
-  { view: 'today', label: 'Agenda', icon: CalendarDays },
+  // Maquettes validées (01-Onglets) : Aujourd'hui · Idées · « + » · Objectifs · Bilan.
+  { view: 'today', label: 'Aujourd’hui', icon: CalendarDays, also: ['calendar', 'tasks'] },
+  { view: 'ideas', label: 'Idées', icon: Lightbulb, also: ['idea', 'refine'] },
   // Planning : fusionné dans Aujourd'hui (#60).
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
-  { view: 'goals', label: 'Objectifs', icon: Flag, also: ['goal'] },
+  { view: 'goals', label: 'Objectifs', icon: Flag, also: ['goal', 'goalsYear', 'goalsAll', 'stage'] },
   { view: 'capacity', label: 'Bilan', icon: PieChart }, // anciennement « Solde-time »
   // Vue d'ensemble, Plan long terme et Revue hebdo : retirés du menu (liens en bas de la page Aujourd'hui).
   // Statistiques : retirées du menu (indicateurs du mois dans Bilan).

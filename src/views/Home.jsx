@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CalendarDays, ChevronRight, Flag } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import HeroCard from '../components/HeroCard';
+import { cx } from '../components/ui';
+import { ContactRequestsBanner } from '../components/Contacts';
+import { IncomingSharesList } from '../components/Share';
+import { fmtDate, timeToMin, todayISO } from '../lib/dates';
+import { habitsForDay, doneDates } from '../lib/habits';
+import { clock, dayLabel, dur, isOpen, nextFreeSlot, nowMinutes, tasksForSlot } from '../lib/today';
+
+const PERIODS = [
+  [0, 720, 'Ma matinée'],
+  [720, 1080, 'Mon après-midi'],
+  [1080, 1440, 'Ma soirée'],
+];
+
+/** Écran « Aujourd'hui » (maquette 01) : prochain créneau libre, la demi-journée en cours, accès à « Mes tâches ». */
+export default function Home() {
+  const { state, idx } = useStore();
+  const { navigate, openModal } = useUI();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(i);
+  }, []);
+  const T = todayISO();
+  const nowMin = nowMinutes(now);
+
+  const slot = useMemo(() => nextFreeSlot(state, now), [state, now]);
+  const suggestion = useMemo(() => (slot ? tasksForSlot(state, slot.minutes, slot.date)[0] || null : null), [state, slot]);
+
+  // Éléments du jour : tâches à horaire et rendez-vous / événements à heure fixe (les activités obligatoires restent dans le Calendrier).
+  const items = useMemo(() => {
+    const hDone = doneDates(state.habitLogs);
+    const tasks = state.tasks
+      .filter((t) => t.date === T && t.startTime && t.status !== 'postponed')
+      .map((t) => ({ kind: 'task', id: t.id, start: timeToMin(t.startTime), end: timeToMin(t.startTime) + (t.estimatedMinutes || 30), title: t.title, done: t.status === 'done', task: t }));
+    const events = habitsForDay(state, T)
+      .filter((h) => h.time)
+      .map((h) => ({ kind: 'event', id: `h-${h.id}`, start: timeToMin(h.time), end: timeToMin(h.time) + (h.minutes || 30), title: h.title, done: Boolean(hDone[h.id]?.has(T)), habit: h }));
+    return [...tasks, ...events].sort((a, b) => a.start - b.start);
+  }, [state, T]);
+
+  // Période affichée : la première, à partir de maintenant, qui a encore quelque chose (sinon la période en cours).
+  const cur = PERIODS.findIndex(([a, b]) => nowMin >= a && nowMin < b);
+  const remainingIn = ([a, b]) => items.filter((x) => x.end > Math.max(nowMin, a) && x.start < b);
+  const slotToday = slot && slot.date === T ? slot : null;
+  let pi = cur;
+  for (let i = cur; i < PERIODS.length; i++) {
+    if (remainingIn(PERIODS[i]).length || (slotToday && slotToday.start >= PERIODS[i][0] && slotToday.start < PERIODS[i][1])) {
+      pi = i;
+      break;
+    }
+  }
+  const [pa, pb, ptitle] = PERIODS[pi];
+  const shown = remainingIn(PERIODS[pi]);
+  const showSlot = slotToday && slotToday.start >= pa && slotToday.start < pb;
+  const later = items.filter((x) => x.start >= pb).length;
+  const untimed = state.tasks.filter((t) => t.date === T && !t.startTime && isOpen(t)).length;
+
+  // Ligne du créneau libre insérée à sa place.
+  const rows = [...shown.map((x) => ({ ...x, at: x.start })), ...(showSlot ? [{ kind: 'slot', id: 'slot', at: slotToday.start }] : [])].sort((a, b) => a.at - b.at);
+
+  const planSuggested = () => openModal('planSlot', { slot, taskId: suggestion?.id });
+
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[32px] font-bold leading-tight">Aujourd’hui</h1>
+          <p className="text-base text-zinc-500 first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('calendar')}
+          aria-label="Ouvrir le calendrier"
+          title="Calendrier"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
+        >
+          <CalendarDays className="h-6 w-6" />
+        </button>
+      </div>
+
+      <ContactRequestsBanner />
+      <IncomingSharesList />
+
+      {slot ? (
+        <HeroCard motif="sun" eyebrow={slot.date === T ? 'Prochain créneau libre' : `Prochain créneau libre · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
+          De {clock(slot.start)} à {clock(slot.end)}
+        </HeroCard>
+      ) : (
+        <HeroCard motif="sun" eyebrow="Prochain créneau libre" title="Semaine pleine">
+          Aucun créneau d’au moins 15 min dans les 7 prochains jours.
+        </HeroCard>
+      )}
+
+      <section className="mt-7">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[22px] font-bold">{ptitle}</h2>
+          <button type="button" onClick={() => navigate('tasks')} className="flex items-center gap-0.5 text-[15px] font-bold text-indigo-600 dark:text-indigo-400">
+            Mes tâches <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        {rows.length ? (
+          <ol className="mt-3">
+            {rows.map((r, i) => {
+              const last = i === rows.length - 1;
+              const live = r.kind !== 'slot' && r.start <= nowMin && nowMin < r.end && !r.done;
+              return (
+                <li key={r.id} className="relative grid grid-cols-[3.25rem_1.25rem_1fr] gap-x-3 pb-5">
+                  <span className={cx('pt-0.5 text-[15px] font-bold tabular-nums', live ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-800 dark:text-zinc-200')}>
+                    {String(Math.floor(r.at / 60)).padStart(2, '0')}:{String(r.at % 60).padStart(2, '0')}
+                  </span>
+                  <span className="relative flex justify-center">
+                    {!last && <span className="absolute top-5 h-[calc(100%+0.25rem)] w-0.5 bg-indigo-100 dark:bg-indigo-500/25" aria-hidden="true" />}
+                    <span className={cx('relative mt-1 flex h-4 w-4 items-center justify-center rounded-full border-2 bg-white dark:bg-zinc-900', r.done ? 'border-indigo-300' : 'border-indigo-600')}>
+                      {(live || r.done) && <span className={cx('h-1.5 w-1.5 rounded-full', r.done ? 'bg-indigo-300' : 'bg-indigo-600')} />}
+                    </span>
+                  </span>
+                  {r.kind === 'slot' ? (
+                    <SlotCard slot={slotToday} task={suggestion} goal={suggestion?.goalId ? idx.goalById[suggestion.goalId] : null} onPlan={planSuggested} />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => (r.kind === 'task' ? openModal('task', { task: r.task }) : openModal('habit', { habit: state.habits.find((h) => h.id === r.habit.id) || r.habit }))}
+                      className="min-w-0 text-left"
+                    >
+                      <span className={cx('block text-[17px] font-bold leading-snug', r.done && 'text-zinc-400 line-through')}>{r.title}</span>
+                      <span className="block text-[15px] text-zinc-500">
+                        {[live ? 'En cours' : r.done ? 'Terminé' : null, r.kind === 'event' && r.habit.location?.label, dur(r.end - r.start)].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="mt-3 rounded-[19px] bg-zinc-50 px-5 py-4 text-[15px] text-zinc-500 dark:bg-zinc-800/50">Rien de prévu pour le reste de la journée.</p>
+        )}
+
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+          {later > 0 && pi < PERIODS.length - 1 && (
+            <button type="button" onClick={() => navigate('calendar')} className="font-bold text-indigo-600 dark:text-indigo-400">
+              Ensuite : {later} élément{later > 1 ? 's' : ''} plus tard
+            </button>
+          )}
+          {untimed > 0 && (
+            <button type="button" onClick={() => navigate('tasks')} className="font-bold text-indigo-600 dark:text-indigo-400">
+              {untimed} tâche{untimed > 1 ? 's' : ''} du jour sans horaire
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Créneau libre dans la journée : tâche proposée et « Planifier N min ». */
+function SlotCard({ slot, task, goal, onPlan }) {
+  if (!task)
+    return (
+      <button type="button" onClick={onPlan} className="w-full rounded-[19px] bg-indigo-50/70 px-4 py-3.5 text-left dark:bg-indigo-500/10">
+        <span className="block text-[17px] font-bold">{dur(slot.minutes)} de libre</span>
+        <span className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-bold text-indigo-600 dark:text-indigo-400">
+          Planifier une tâche <ArrowRight className="h-4 w-4" />
+        </span>
+      </button>
+    );
+  const left = slot.minutes - task.estimatedMinutes;
+  return (
+    <div className="rounded-[19px] bg-indigo-50/70 px-4 py-3.5 dark:bg-indigo-500/10">
+      {goal && (
+        <span className="flex items-center gap-1.5 text-sm font-bold text-indigo-600 dark:text-indigo-400">
+          <Flag className="h-4 w-4" /> {goal.title}
+        </span>
+      )}
+      <span className="mt-1 block text-[17px] font-bold leading-snug">{task.title}</span>
+      <span className="block text-[15px] text-zinc-500">{left > 0 ? `Il te restera ${dur(left)} de libre.` : 'Elle remplit tout le créneau.'}</span>
+      <button type="button" onClick={onPlan} className="mt-3 flex h-[46px] w-full items-center justify-center gap-3 rounded-[15px] bg-indigo-600 text-base font-bold text-white hover:bg-indigo-500">
+        Planifier {dur(task.estimatedMinutes)} <ArrowRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+

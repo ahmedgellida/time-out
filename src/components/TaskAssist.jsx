@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Mic, Sparkles, Square, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { AiError, getAiKey, providerName, suggestTasksFromText } from '../lib/ai';
+import { AiError, getAiKey, getAiProvider, providerName, suggestTasksFromText } from '../lib/ai';
 import { parseQuickAdd } from '../lib/quickAdd';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { useDictation } from './QuickAdd';
@@ -102,8 +102,12 @@ export default function TaskAssist({ onFill, onAddedMany, defaults = {} }) {
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} {busy ? 'L’IA réfléchit…' : 'Saisir par IA'}
           </Button>
         ) : (
-          <button type="button" className="text-xs text-indigo-600 underline dark:text-indigo-400" onClick={() => openModal('settings', { section: 'ai' })}>
-            Activer la saisie par IA (clé API)
+          <button
+            type="button"
+            className="text-xs text-indigo-600 underline dark:text-indigo-400"
+            onClick={() => openModal('settings', { section: getAiProvider() === 'timeout' ? 'account' : 'ai' })}
+          >
+            {getAiProvider() === 'timeout' ? 'Activer la saisie par IA (connexion au compte)' : 'Activer la saisie par IA (clé API)'}
           </button>
         )}
         <span className="text-[11px] text-zinc-500">{voice.supported ? 'Micro : le formulaire se remplit à la fin de la dictée.' : 'Astuce : utilisez le micro du clavier pour dicter.'}</span>

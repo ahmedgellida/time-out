@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, ChevronUp } from 'lucide-react';
-import { todayISO } from '../lib/dates';
-
-const SEEN_KEY = 'stepstime-alerts-seen';
-const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches;
 
 /**
  * Regroupe les bandeaux d'alerte (sauvegarde, retards, bilan…) : un seul visible à la fois,
  * les autres derrière « N autres alertes ». Les bandeaux restent autonomes (chacun décide s'il s'affiche).
- * Téléphone : affichés en entier à la première ouverture du jour, puis réduits à une ligne
+ * Affichés uniquement sur l'écran Aujourd'hui (décision 7), réduits à une ligne
  * (« N alertes · début du premier message ») qu'un toucher déplie.
  */
 export default function AlertStack({ children }) {
@@ -16,7 +12,7 @@ export default function AlertStack({ children }) {
   const [count, setCount] = useState(0);
   const [first, setFirst] = useState('');
   const [open, setOpen] = useState(false);
-  const [mini, setMini] = useState(() => isPhone() && localStorage.getItem(SEEN_KEY) === todayISO());
+  const [mini, setMini] = useState(true);
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -29,10 +25,6 @@ export default function AlertStack({ children }) {
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     return () => mo.disconnect();
   }, []);
-  // Vu une fois aujourd'hui : la prochaine fois, la ligne réduite suffit.
-  useEffect(() => {
-    if (count && isPhone()) localStorage.setItem(SEEN_KEY, todayISO());
-  }, [count]);
   return (
     <div className={count ? (mini ? 'mb-4' : 'mb-6') : ''}>
       {count > 0 && mini && (
@@ -70,7 +62,7 @@ export default function AlertStack({ children }) {
               setOpen(false);
               setMini(true);
             }}
-            className="ml-auto flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-800 md:hidden dark:hover:text-zinc-200"
+            className="ml-auto flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
           >
             <ChevronUp className="h-3.5 w-3.5" /> Masquer
           </button>

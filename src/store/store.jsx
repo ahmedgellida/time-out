@@ -55,6 +55,8 @@ export function migrate(data) {
     habitLogs: s.habitLogs || [],
     priorities: s.priorities || [],
     dateChanges: s.dateChanges || [],
+    ideas: s.ideas || [],
+    stages: s.stages || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -342,6 +344,38 @@ export function reducer(state, a) {
       };
     }
 
+    // Idées : { id, title, goalId, remindOn, createdAt, notes: [{ id, text, at }] } (notes de la plus ancienne à la plus récente).
+    // Paliers de vie : { id, title, howKnow, order, passedAt, createdAt } — sans date ni âge imposés.
+    case 'stage/add': {
+      // Nouveau palier : placé à la fin du parcours (un palier restauré garde son ordre).
+      const list = state.stages || [];
+      const order = a.stage.order ?? Math.max(0, ...list.map((x) => x.order || 0)) + 1;
+      return { ...state, stages: [...list, { ...a.stage, order }] };
+    }
+    case 'stage/update':
+      return { ...state, stages: (state.stages || []).map((x) => (x.id === a.id ? { ...x, ...a.patch } : x)) };
+    case 'stage/delete':
+      return {
+        ...state,
+        stages: (state.stages || []).filter((x) => x.id !== a.id),
+        // Objectifs liés : ils restent, sans palier.
+        goals: state.goals.some((g) => g.stageId === a.id) ? state.goals.map((g) => (g.stageId === a.id ? { ...g, stageId: null } : g)) : state.goals,
+      };
+    case 'stage/reorder': {
+      // a.ids : nouvel ordre des paliers restants ; seuls ceux dont l'ordre change sont modifiés.
+      const pos = new Map(a.ids.map((id, i) => [id, i + 1]));
+      return { ...state, stages: (state.stages || []).map((x) => (pos.has(x.id) && x.order !== pos.get(x.id) ? { ...x, order: pos.get(x.id) } : x)) };
+    }
+    case 'idea/add':
+      return { ...state, ideas: [...(state.ideas || []), a.idea] };
+    case 'idea/update':
+      return { ...state, ideas: (state.ideas || []).map((x) => (x.id === a.id ? { ...x, ...a.patch } : x)) };
+    case 'idea/delete':
+      return { ...state, ideas: (state.ideas || []).filter((x) => x.id !== a.id) };
+    case 'idea/note':
+      return { ...state, ideas: (state.ideas || []).map((x) => (x.id === a.id ? { ...x, notes: [...(x.notes || []), a.note] } : x)) };
+    case 'idea/unnote':
+      return { ...state, ideas: (state.ideas || []).map((x) => (x.id === a.id ? { ...x, notes: (x.notes || []).filter((n) => n.id !== a.noteId) } : x)) };
     case 'habit/add':
       return { ...state, habits: [...(state.habits || []), a.habit] };
     case 'habit/update':
@@ -633,6 +667,31 @@ export function StoreProvider({ children }) {
       addCommitment: (data) => dispatch({ type: 'commitment/add', commitment: { id: uid(), ...data } }),
       updateCommitment: (id, patch) => dispatch({ type: 'commitment/update', id, patch }),
       deleteCommitment: (id) => dispatch({ type: 'commitment/delete', id }),
+      addStage: (data) => {
+        const id = uid();
+        dispatch({ type: 'stage/add', stage: { id, title: data.title.trim(), howKnow: (data.howKnow || '').trim(), passedAt: null, createdAt: todayISO() } });
+        return id;
+      },
+      updateStage: (id, patch) => dispatch({ type: 'stage/update', id, patch }),
+      deleteStage: (id) => dispatch({ type: 'stage/delete', id }),
+      restoreStage: (stage) => dispatch({ type: 'stage/add', stage }),
+      reorderStages: (ids) => dispatch({ type: 'stage/reorder', ids }),
+      addIdea: (data) => {
+        const id = uid();
+        const at = new Date().toISOString();
+        const notes = data.firstNote?.trim() ? [{ id: uid(), text: data.firstNote.trim(), at }] : [];
+        dispatch({ type: 'idea/add', idea: { id, title: data.title.trim(), goalId: data.goalId || null, remindOn: data.remindOn || null, createdAt: at, notes } });
+        return id;
+      },
+      updateIdea: (id, patch) => dispatch({ type: 'idea/update', id, patch }),
+      deleteIdea: (id) => dispatch({ type: 'idea/delete', id }),
+      restoreIdea: (idea) => dispatch({ type: 'idea/add', idea }),
+      addIdeaNote: (id, text) => {
+        const note = { id: uid(), text: text.trim(), at: new Date().toISOString() };
+        dispatch({ type: 'idea/note', id, note });
+        return note.id;
+      },
+      removeIdeaNote: (id, noteId) => dispatch({ type: 'idea/unnote', id, noteId }),
       addHabit: (data) => dispatch({ type: 'habit/add', habit: { id: uid(), archived: false, startDate: todayISO(), ...data } }),
       updateHabit: (id, patch) => dispatch({ type: 'habit/update', id, patch }),
       deleteHabit: (id) => dispatch({ type: 'habit/delete', id }),

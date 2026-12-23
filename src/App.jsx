@@ -57,6 +57,18 @@ import WeeklyReview from './views/WeeklyReview';
 import Habits from './views/Habits';
 import Stats from './views/Stats';
 import HabitFormModal from './components/HabitFormModal';
+import IdeaFormModal from './components/IdeaFormModal';
+import AddMenu from './components/AddMenu';
+import Ideas from './views/Ideas';
+import Goals from './views/Goals';
+import GoalsYear from './views/GoalsYear';
+import StageDetail from './views/StageDetail';
+import StagesOrder from './components/StagesOrder';
+import StageFormModal from './components/StageFormModal';
+import Home from './views/Home';
+import MyTasks from './views/MyTasks';
+import PlanSlotSheet from './components/PlanSlotSheet';
+import IdeaDetail, { RefineIdea } from './views/IdeaDetail';
 
 const MODALS = {
   account: AccountModal,
@@ -80,21 +92,34 @@ const MODALS = {
   newDates: NewDateModal,
   departure: DepartureModal,
   aiGoal: AiGoalModal,
+  idea: IdeaFormModal,
+  add: AddMenu,
+  planSlot: PlanSlotSheet,
+  stage: StageFormModal,
+  stagesOrder: StagesOrder,
 };
 
 // Retour d'un lien reçu par e-mail (confirmation, mot de passe oublié, changement d'adresse) :
 // on garde ce qu'il faut puis on nettoie l'adresse.
 captureAuthReturn();
 
-const VIEWS = ['today', 'dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
+const VIEWS = ['today', 'calendar', 'tasks', 'ideas', 'idea', 'refine', 'dashboard', 'goals', 'goalsYear', 'goalsAll', 'stage', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
 const TITLES = {
-  today: 'Agenda',
+  today: 'Aujourd’hui',
+  calendar: 'Calendrier',
+  tasks: 'Mes tâches',
+  ideas: 'Idées',
+  idea: 'Idée',
+  refine: 'Affiner l’idée',
   dashboard: "Vue d'ensemble",
   goals: 'Objectifs',
+  goalsYear: 'Mes objectifs',
+  goalsAll: 'Tous mes objectifs',
+  stage: 'Palier de vie',
   goal: 'Objectif',
   planner: 'Planning',
   habits: 'Événements',
-  capacity: 'Mon bilan',
+  capacity: 'Bilan',
   plan: 'Plan long terme',
   review: 'Revue hebdo',
   stats: 'Statistiques',
@@ -170,6 +195,8 @@ export default function App() {
             </div>
             <UpdateBanner />
             <AutoFillBanner />
+            {/* Décision 7 : les alertes ne s'affichent que sur l'écran Aujourd'hui, en une ligne repliée. */}
+            {route.view === 'today' && (
             <AlertStack>
               <AlertsBanner />
               <MissedAlertsBanner />
@@ -180,12 +207,21 @@ export default function App() {
               <ReportBanner />
               <BackupBanner />
             </AlertStack>
+            )}
             <div key={`${route.view}/${route.goalId || ''}`} className="page-enter">
-            {route.view === 'today' && <Today />}
+            {route.view === 'today' && <Home />}
+            {route.view === 'calendar' && <Today calendar />}
+            {route.view === 'tasks' && <MyTasks />}
+            {route.view === 'ideas' && <Ideas />}
+            {route.view === 'idea' && <IdeaDetail ideaId={route.goalId} />}
+            {route.view === 'refine' && <RefineIdea ideaId={route.goalId} />}
             {route.view === 'dashboard' && <Dashboard />}
-            {route.view === 'goals' && <GoalsView />}
+            {route.view === 'goals' && <Goals />}
+            {route.view === 'goalsYear' && <GoalsYear />}
+            {route.view === 'goalsAll' && <GoalsView />}
+            {route.view === 'stage' && <StageDetail stageId={route.goalId} />}
             {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}
-            {route.view === 'goal' && goalMissing && <GoalsView />}
+            {route.view === 'goal' && goalMissing && <Goals />}
             {route.view === 'capacity' && <Capacity />}
             {route.view === 'plan' && <LongPlan />}
             {route.view === 'review' && <WeeklyReview />}

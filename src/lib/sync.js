@@ -12,7 +12,7 @@
 import { pullSupabase, pushSupabase } from './supabaseSync';
 import { forgetDevices, mergeDevices } from './devices';
 
-export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges'];
+export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges', 'ideas', 'stages'];
 const GIST_FILE = 'stepstime-sync.json';
 const GIST_DESCRIPTION = 'Time-Out — synchronisation (données chiffrées)';
 const OLD_GIST_DESCRIPTION = 'StepsTime — synchronisation (données chiffrées)'; // avant le renommage en Time-Out

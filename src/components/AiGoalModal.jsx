@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Flag, Loader2, Sparkles } from 'lucide-react';
 import { useStore } from '../store/store';
-import { AiError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalUpdate, suggestMilestoneTasks } from '../lib/ai';
+import { AiError, noKeyError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalUpdate, suggestMilestoneTasks } from '../lib/ai';
 import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { effectiveHabits } from '../lib/habits';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
@@ -159,7 +159,9 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
               {milestone
                 ? "L'IA reçoit l'objectif, cette étape, ses tâches faites et restantes, et votre temps disponible. Elle propose les tâches manquantes et, si besoin, une nouvelle date."
                 : "L'IA reçoit l'objectif, ses étapes, leur avancement et leurs tâches, et votre temps disponible. Elle propose ce qui manque : tâches à ajouter, nouvelles étapes, dates à revoir."}{' '}
-              Avec votre clé API ({providerName()}) : {PROVIDERS[getAiProvider()].free ? 'offre gratuite, nombre de demandes limité' : 'coût à votre charge, en général quelques centimes'}.
+              {PROVIDERS[getAiProvider()].server
+                ? 'Avec l’IA Time-Out incluse (quota mensuel de votre compte).'
+                : `Avec votre clé API (${providerName()}) : ${PROVIDERS[getAiProvider()].free ? 'offre gratuite, nombre de demandes limité' : 'coût à votre charge, en général quelques centimes'}.`}
             </p>
             {milestone && (
               <label className="flex items-start gap-2 text-sm">
@@ -187,7 +189,9 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
           </>
         )}
 
-        {error === 'nokey' ? (
+        {error === 'nokey' && PROVIDERS[getAiProvider()].server ? (
+          <p className="text-xs text-amber-700 dark:text-amber-400">{noKeyError().message}</p>
+        ) : error === 'nokey' ? (
           <div className="space-y-1.5 text-xs">
             <p>
               Collez votre clé API {providerName()} (créée sur{' '}
@@ -292,7 +296,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
                   .filter((t) => !t.off && t.recurrence === 'none')
                   .reduce((s, t) => s + t.minutes, 0)
               )}{' '}
-              ponctuelles) · coût : {plan.cost === 0 ? 'gratuit' : fmtUsd(plan.cost)} ({modelLabel(plan.model || plan.modelId, plan.provider)}) · les dates changées sont tracées dans l'historique des reports.
+              ponctuelles) · coût : {plan.cost === 0 ? (plan.provider === 'timeout' ? 'inclus' : 'gratuit') : fmtUsd(plan.cost)} ({modelLabel(plan.model || plan.modelId, plan.provider)}) · les dates changées sont tracées dans l'historique des reports.
             </p>
             <Button size="sm" variant="ghost" onClick={() => setPlan(null)}>
               ← Modifier la demande

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck } from 'lucide-react';
+import { CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck, Plus } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { doneDates, habitsForDay } from '../lib/habits';
@@ -11,6 +11,7 @@ import { AccountChip, displayName } from '../components/Account';
 import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
 import Planner from './Planner';
+import { BackButton } from './Ideas';
 import { LiveTravelPrompt, LocationLink, TravelBadge } from '../components/Location';
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -26,7 +27,7 @@ function greeting(min) {
 }
 
 /** Écran d'accueil « Plan » : ce qu'il y a à faire maintenant, puis la journée heure par heure. */
-export default function Today() {
+export default function Today({ calendar = false }) {
   const { state, idx, actions } = useStore();
   const { navigate, openModal } = useUI();
   const [now, setNow] = useState(nowMinutes);
@@ -72,7 +73,21 @@ export default function Today() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <header>
+      {calendar && (
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+          <BackButton fallback="today" />
+          <h1 className="text-lg font-bold">Calendrier</h1>
+          <button
+            type="button"
+            onClick={addTask}
+            aria-label="Ajouter une tâche aujourd'hui"
+            className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
+      )}
+      <header className={calendar ? 'hidden' : undefined}>
         <div className="flex items-center justify-between gap-3">
           <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
             <g.icon className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />

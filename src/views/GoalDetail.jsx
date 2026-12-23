@@ -10,6 +10,8 @@ import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constan
 import { countdownLabel, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { Badge, Button, Card, EmptyState, IconButton, ProgressBar, cx, inputCls } from '../components/ui';
 import TaskRow from '../components/TaskRow';
+import GoalHero from '../components/GoalHero';
+import { Fold } from '../components/DayBilan';
 import DateHistory from '../components/DateHistory';
 import { postponeCount } from '../lib/dateChanges';
 
@@ -329,157 +331,61 @@ export default function GoalDetail({ goalId }) {
 
   const cat = CATEGORIES[goal.category];
   const health = HEALTH[s.health];
+  const quantity = goal.track === 'quantity';
   const timeRatio = s.estimated ? Math.round((s.actual / s.estimated) * 100) : 0;
 
   return (
     <div className="space-y-6">
-      <Button size="sm" variant="ghost" onClick={() => navigate('goals')}>
-        <ArrowLeft className="h-3.5 w-3.5" /> Objectifs
-      </Button>
+      {/* En-tête des maquettes (03, 06), puis l'essentiel ; le reste est replié (décision 6). */}
+      <GoalHero goal={goal} stats={s} />
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 max-w-3xl">
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            <Badge className={cat?.badge}>{cat?.label}</Badge>
-            <Badge className={PRIORITIES[goal.priority]?.badge}>
-              <Flag className="h-3 w-3" /> Priorité {PRIORITIES[goal.priority]?.label.toLowerCase()}
-            </Badge>
-            <Badge className={health.badge}>{health.label}</Badge>
-          </div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{goal.title}</h1>
-          {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
-        </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          {s.health !== 'done' && (
-            <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
-              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> <span className="whitespace-nowrap sm:hidden">Compléter (IA)</span>
-              <span className="hidden sm:inline">Compléter avec l'IA</span>
-            </Button>
-          )}
-          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('goal', { goal })}>
-            <Pencil className="h-4 w-4" /> Modifier
-          </Button>
-          <Button
-            onClick={() => {
-              if (window.confirm(`Supprimer l'objectif « ${goal.title} » avec ses étapes, tâches et temps enregistrés ?`)) {
-                actions.deleteGoal(goal.id);
-                navigate('goals');
-              }
-            }}
-          >
-            <Trash2 className="h-4 w-4 text-red-500" />
-          </Button>
-        </div>
-      </div>
+      <h2 className="sr-only">{goal.title}</h2>
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <Stat label="Progression" sub={<ProgressBar value={s.progress} marker={s.health !== 'done' ? s.expected : undefined} />}>
-          {s.progress}%
-          <span className="ml-2 text-xs font-normal text-zinc-500">attendu {s.expected}%</span>
-        </Stat>
-        <Stat label="Étapes validées" sub={<span className="text-xs text-zinc-500">{s.tasksDone}/{s.tasksTotal} tâches terminées</span>}>
-          {s.milestonesDone}/{s.milestonesTotal}
-        </Stat>
-        <Stat
-          label={`Temps passé / estimé${goal.estimateMode === 'manual' ? ' (manuel)' : ''}`}
-          sub={<ProgressBar value={timeRatio} barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />}
-        >
-          {fmtMinutes(s.actual)}
-          <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>
-          {s.habitTime > 0 && (
-            <span className="mt-0.5 block text-xs font-normal text-zinc-500">
-              + {fmtMinutes(s.habitTime)} d'événements = {fmtMinutes(s.invested)} investies
-            </span>
-          )}
-        </Stat>
-        <Stat
-          label="Échéance"
-          sub={<span className="text-xs text-zinc-500">du {fmtDate(goal.startDate)} au {fmtDate(goal.deadline, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
-        >
-          <span className={cx(s.daysLeft < 0 && s.health !== 'done' && 'text-red-600 dark:text-red-400')}>
-            {s.health === 'done' ? 'Atteint 🎉' : countdownLabel(s.daysLeft)}
-          </span>
-        </Stat>
-      </div>
-
-      {linkedHabits.length > 0 && (
-        <Card className="p-4">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Repeat className="h-4 w-4 text-zinc-400" /> Événements liés
-            <span className="font-normal text-zinc-500">· {fmtMinutes(s.habitTime) || '0 min'} comptées dans cet objectif</span>
-          </h2>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {linkedHabits.map((h) => {
-              const hs = habitStats(h, habitDone[h.id], T);
-              const min = [...(habitDone[h.id] || [])].length * (h.minutes || 0);
-              return (
-                <div key={h.id} className={cx('flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800', h.archived && 'opacity-60')}>
-                  {!h.archived && hs.scheduledToday !== false && <CheckButton habit={h} date={T} done={hs.doneToday} size="sm" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{h.title}</div>
-                    <div className="truncate text-[11px] text-zinc-500">
-                      {frequencyLabel(h)}
-                      {h.countsForGoal === false ? ' · temps non compté' : min ? ` · ${fmtMinutes(min)} au total` : ''}
-                    </div>
-                  </div>
-                  {hs.current > 0 && (
-                    <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                      <Flame className="h-3.5 w-3.5" />
-                      {hs.current}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
-
-      {milestones.length > 0 && (
+      {!quantity && milestones.length > 0 && (
         <Card className="p-5">
           <Stepper milestones={milestones} stats={idx.milestoneStats} tasksByMilestone={idx.tasksByMilestone} onSelect={focusMilestone} />
         </Card>
       )}
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">
-            Étapes<span className="hidden font-normal text-zinc-500 sm:inline"> · glissez-déposez pour réordonner</span>
-          </h2>
-          <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set(expanded.size ? [] : milestones.map((m) => m.id)))}>
-              {expanded.size ? 'Tout replier' : 'Tout déplier'}
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => openModal('milestone', { goalId })}>
-              <Plus className="h-3.5 w-3.5" /> Étape
-            </Button>
-          </div>
-        </div>
-        <div className="space-y-2">
-          {milestones.map((m, i) => (
-            <MilestoneCard
-              key={m.id}
-              m={m}
-              index={i}
-              count={milestones.length}
-              expanded={expanded.has(m.id)}
-              onToggle={() => toggle(m.id)}
-              dnd={dnd}
-              onMove={(dir) => reorder(m.id, milestones[i + dir].id)}
-            />
-          ))}
-          {!milestones.length && (
-            <EmptyState
-              icon={Flag}
-              title="Aucune étape"
-              text="Découpez votre objectif en étapes pour suivre sa progression."
-              action={<Button variant="primary" onClick={() => openModal('milestone', { goalId })}>Ajouter une étape</Button>}
-            />
-          )}
-        </div>
-      </section>
-
-      <DateHistory goalId={goalId} />
+      {!quantity && (
+        <section>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                Étapes<span className="hidden font-normal text-zinc-500 sm:inline"> · glissez-déposez pour réordonner</span>
+              </h2>
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set(expanded.size ? [] : milestones.map((m) => m.id)))}>
+                  {expanded.size ? 'Tout replier' : 'Tout déplier'}
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => openModal('milestone', { goalId })}>
+                  <Plus className="h-3.5 w-3.5" /> Étape
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {milestones.map((m, i) => (
+                <MilestoneCard
+                  key={m.id}
+                  m={m}
+                  index={i}
+                  count={milestones.length}
+                  expanded={expanded.has(m.id)}
+                  onToggle={() => toggle(m.id)}
+                  dnd={dnd}
+                  onMove={(dir) => reorder(m.id, milestones[i + dir].id)}
+                />
+              ))}
+              {!milestones.length && (
+                <EmptyState
+                  icon={Flag}
+                  title="Aucune étape"
+                  text="Découpez votre objectif en étapes pour suivre sa progression."
+                  action={<Button variant="primary" onClick={() => openModal('milestone', { goalId })}>Ajouter une étape</Button>}
+                />
+              )}
+            </div>
+          </section>
+      )}
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -497,6 +403,147 @@ export default function GoalDetail({ goalId }) {
           <TaskList tasks={directTasks} />
         </div>
       </section>
+
+      {/* Décision 6 : le détail de l'ancienne version reste accessible, replié. */}
+      <Fold id="goal-details" title="Plus de détails" hint="Chiffres, temps passé, événements liés, IA, historique">
+        <div className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 max-w-3xl">
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    <Badge className={cat?.badge}>{cat?.label}</Badge>
+                    <Badge className={PRIORITIES[goal.priority]?.badge}>
+                      <Flag className="h-3 w-3" /> Priorité {PRIORITIES[goal.priority]?.label.toLowerCase()}
+                    </Badge>
+                    <Badge className={health.badge}>{health.label}</Badge>
+                  </div>
+                  {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
+                </div>
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  {s.health !== 'done' && (
+                    <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
+                      <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> <span className="whitespace-nowrap sm:hidden">Compléter (IA)</span>
+                      <span className="hidden sm:inline">Compléter avec l'IA</span>
+                    </Button>
+                  )}
+                  <Button
+                    onClick={() => {
+                      if (window.confirm(`Supprimer l'objectif « ${goal.title} » avec ses étapes, tâches et temps enregistrés ?`)) {
+                        actions.deleteGoal(goal.id);
+                        navigate('goals');
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+                <Stat label="Progression" sub={<ProgressBar value={s.progress} marker={s.health !== 'done' ? s.expected : undefined} />}>
+                  {s.progress}%
+                  <span className="ml-2 text-xs font-normal text-zinc-500">attendu {s.expected}%</span>
+                </Stat>
+                {!quantity && <Stat label="Étapes validées" sub={<span className="text-xs text-zinc-500">{s.tasksDone}/{s.tasksTotal} tâches terminées</span>}>
+                  {s.milestonesDone}/{s.milestonesTotal}
+                </Stat>}
+                <Stat
+                  label={`Temps passé / estimé${goal.estimateMode === 'manual' ? ' (manuel)' : ''}`}
+                  sub={<ProgressBar value={timeRatio} barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />}
+                >
+                  {fmtMinutes(s.actual)}
+                  <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>
+                  {s.habitTime > 0 && (
+                    <span className="mt-0.5 block text-xs font-normal text-zinc-500">
+                      + {fmtMinutes(s.habitTime)} d'événements = {fmtMinutes(s.invested)} investies
+                    </span>
+                  )}
+                </Stat>
+                <Stat
+                  label="Échéance"
+                  sub={<span className="text-xs text-zinc-500">du {fmtDate(goal.startDate)} au {fmtDate(goal.deadline, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+                >
+                  <span className={cx(s.daysLeft < 0 && s.health !== 'done' && 'text-red-600 dark:text-red-400')}>
+                    {s.health === 'done' ? 'Atteint 🎉' : countdownLabel(s.daysLeft)}
+                  </span>
+                </Stat>
+              </div>
+
+              {linkedHabits.length > 0 && (
+                <Card className="p-4">
+                  <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                    <Repeat className="h-4 w-4 text-zinc-400" /> Événements liés
+                    <span className="font-normal text-zinc-500">· {fmtMinutes(s.habitTime) || '0 min'} comptées dans cet objectif</span>
+                  </h2>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {linkedHabits.map((h) => {
+                      const hs = habitStats(h, habitDone[h.id], T);
+                      const min = [...(habitDone[h.id] || [])].length * (h.minutes || 0);
+                      return (
+                        <div key={h.id} className={cx('flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800', h.archived && 'opacity-60')}>
+                          {!h.archived && hs.scheduledToday !== false && <CheckButton habit={h} date={T} done={hs.doneToday} size="sm" />}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-medium">{h.title}</div>
+                            <div className="truncate text-[11px] text-zinc-500">
+                              {frequencyLabel(h)}
+                              {h.countsForGoal === false ? ' · temps non compté' : min ? ` · ${fmtMinutes(min)} au total` : ''}
+                            </div>
+                          </div>
+                          {hs.current > 0 && (
+                            <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                              <Flame className="h-3.5 w-3.5" />
+                              {hs.current}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
+
+          {quantity && milestones.length > 0 && (
+    <section>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold">
+                        Étapes<span className="hidden font-normal text-zinc-500 sm:inline"> · glissez-déposez pour réordonner</span>
+                      </h2>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set(expanded.size ? [] : milestones.map((m) => m.id)))}>
+                          {expanded.size ? 'Tout replier' : 'Tout déplier'}
+                        </Button>
+                        <Button size="sm" variant="primary" onClick={() => openModal('milestone', { goalId })}>
+                          <Plus className="h-3.5 w-3.5" /> Étape
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      {milestones.map((m, i) => (
+                        <MilestoneCard
+                          key={m.id}
+                          m={m}
+                          index={i}
+                          count={milestones.length}
+                          expanded={expanded.has(m.id)}
+                          onToggle={() => toggle(m.id)}
+                          dnd={dnd}
+                          onMove={(dir) => reorder(m.id, milestones[i + dir].id)}
+                        />
+                      ))}
+                      {!milestones.length && (
+                        <EmptyState
+                          icon={Flag}
+                          title="Aucune étape"
+                          text="Découpez votre objectif en étapes pour suivre sa progression."
+                          action={<Button variant="primary" onClick={() => openModal('milestone', { goalId })}>Ajouter une étape</Button>}
+                        />
+                      )}
+                    </div>
+                  </section>
+          )}
+              <DateHistory goalId={goalId} />
+
+        </div>
+      </Fold>
     </div>
   );
 }

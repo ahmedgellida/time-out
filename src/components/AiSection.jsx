@@ -1,6 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, KeyRound, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { AI_MODELS, PROVIDERS, getAiKey, getAiModel, getAiProvider, listModels, looksLikeKey, setAiKey, setAiModel, setAiProvider, testAiKey } from '../lib/ai';
+import {
+  AI_MODELS,
+  PROVIDERS,
+  getAiKey,
+  getAiModel,
+  getAiProvider,
+  getAiQuota,
+  lastAiQuota,
+  listModels,
+  looksLikeKey,
+  setAiKey,
+  setAiModel,
+  setAiProvider,
+  testAiKey,
+  timeoutConnected,
+} from '../lib/ai';
 import { Button, Field, cx, inputCls } from './ui';
 
 const fmtUsd = (x) => (x < 0.01 ? '< 0,01 $' : `${x.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} $`);
@@ -13,7 +28,61 @@ const cachedModels = (p) => {
   }
 };
 
-/** Paramètres de l'assistant IA : fournisseur, clé API personnelle (sur cet appareil uniquement), modèle. */
+const fmtDay = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+
+/** IA incluse : état du compte et quota du mois (aucune clé à saisir). */
+function TimeoutPanel() {
+  const connected = timeoutConnected();
+  const [quota, setQuota] = useState(lastAiQuota);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      setQuota(await getAiQuota());
+    } catch (e) {
+      setMsg(e.message);
+    }
+    setBusy(false);
+  };
+  useEffect(() => {
+    if (connected) refresh();
+  }, [connected]);
+
+  if (!connected)
+    return (
+      <p className="rounded-md bg-amber-50 p-2.5 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+        Connectez-vous à votre compte Time-Out dans la section <strong>Mon compte</strong> de ces paramètres : l'IA incluse s'active alors sur cet appareil, sans clé.
+      </p>
+    );
+  const pct = quota?.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : 0;
+  return (
+    <div className="space-y-2 rounded-md bg-zinc-50 p-2.5 dark:bg-zinc-800/50">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-zinc-700 dark:text-zinc-200">
+          ✓ Compte connecté{quota ? ` · formule ${quota.plan === 'premium' ? 'Premium' : 'gratuite'}` : ''}
+        </span>
+        <Button size="sm" onClick={refresh} disabled={busy} title="Actualiser le quota">
+          <RefreshCw className={cx('h-3.5 w-3.5', busy && 'animate-spin')} /> Actualiser
+        </Button>
+      </div>
+      {quota && (
+        <>
+          <div className="h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+            <div className={cx('h-full rounded-full', pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-indigo-500')} style={{ width: `${pct}%` }} />
+          </div>
+          <p className="text-zinc-500">
+            {quota.used} / {quota.limit} demandes utilisées ce mois-ci · renouvellement le {fmtDay(quota.resetsAt)}
+          </p>
+        </>
+      )}
+      {msg && <p className="text-red-600">{msg}</p>}
+    </div>
+  );
+}
+
+/** Paramètres de l'assistant IA : IA incluse (compte Time-Out) ou clé API personnelle (sur cet appareil uniquement), modèle. */
 export default function AiSection() {
   const [provider, setProvider] = useState(getAiProvider);
   const [key, setKey] = useState(() => getAiKey(provider));
@@ -82,8 +151,9 @@ export default function AiSection() {
       </h4>
       <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800">
         <p className="text-zinc-500">
-          Propose les étapes, les dates et la durée des tâches de vos objectifs. Il utilise <strong>votre propre clé API</strong> chez le fournisseur choisi : gratuit chez Gemini, Groq ou
-          OpenRouter (avec un nombre de demandes limité), payant chez Anthropic ou DeepSeek, jamais facturé par Time-Out.
+          Propose les étapes, les dates et la durée des tâches de vos objectifs, et saisit vos tâches à partir d'un texte ou de la voix. <strong>L'IA Time-Out</strong> est incluse avec
+          votre compte (quota mensuel, sans clé). Vous pouvez aussi utiliser <strong>votre propre clé API</strong> : gratuit chez Gemini, Groq ou OpenRouter (demandes limitées), payant
+          chez Anthropic ou DeepSeek, jamais facturé par Time-Out.
         </p>
         <Field label="Fournisseur">
           <div className="grid gap-1.5 sm:grid-cols-2">
@@ -99,13 +169,17 @@ export default function AiSection() {
               >
                 <span className="block text-sm font-medium">{p.label}</span>
                 <span className={cx('block text-[11px]', p.free ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500')}>
-                  {getAiKey(id) ? '✓ clé enregistrée · ' : ''}
+                  {getAiKey(id) ? (p.server ? '✓ compte connecté · ' : '✓ clé enregistrée · ') : ''}
                   {p.note}
                 </span>
               </button>
             ))}
           </div>
         </Field>
+        {P.server ? (
+          <TimeoutPanel />
+        ) : (
+          <>
         <Field label={`Clé API ${P.label.split(' (')[0]}`} hint="Gardée uniquement sur cet appareil : ni synchronisée, ni incluse dans les sauvegardes. À saisir sur chaque appareil.">
           <div className="flex gap-2">
             <input
@@ -160,6 +234,14 @@ export default function AiSection() {
           </div>
         </Field>
         {msg && <p className={msg.bad ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}>{msg.text}</p>}
+          </>
+        )}
+        {P.server ? (
+          <p className="text-zinc-400">
+            Le texte nécessaire à chaque proposition (objectif, étapes, tâches décrites) est transmis à Claude (Anthropic) par le serveur Time-Out, puis oublié : seul le nombre de
+            demandes est conservé pour le quota.
+          </p>
+        ) : (
         <p className="text-zinc-400">
           Pas encore de clé ?{' '}
           <a className="inline-flex items-center gap-0.5 text-indigo-600 hover:underline dark:text-indigo-400" href={P.keyUrl} target="_blank" rel="noreferrer">
@@ -168,6 +250,7 @@ export default function AiSection() {
           . Le titre, la description, les dates et les étapes de l'objectif sont envoyés au fournisseur au moment de la proposition
           {P.free ? ' ; les offres gratuites peuvent utiliser ces données pour améliorer leurs modèles' : ''}.
         </p>
+        )}
       </div>
     </section>
   );
