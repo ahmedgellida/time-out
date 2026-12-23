@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { SeriesScope, SlotList, slotMinutes as slotMin } from './SlotList';
+import FreeTimes from './FreeTimes';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
@@ -287,6 +288,10 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           <Field label="Durée estimée" className="col-span-2 sm:col-span-1">
             <DurationInput value={form.estimatedMinutes} onChange={set('estimatedMinutes')} />
           </Field>
+          {/* Tâche libre ou liée à un objectif : heures proposées hors activités obligatoires, et avertissement si le créneau est occupé. */}
+          {form.date && form.anchor !== 'commitment' && form.anchor !== 'habit' && (
+            <FreeTimes className="col-span-2" date={form.date} minutes={form.estimatedMinutes} value={form.startTime} excludeId={task?.id} onPick={set('startTime')} />
+          )}
           <SlotList
             base={{ date: form.date, startTime: form.startTime, minutes: form.estimatedMinutes }}
             extra={extra}

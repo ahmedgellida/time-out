@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import { addDays, slotLabel, todayISO } from '../lib/dates';
 import { anchorError } from '../lib/taskAnchor';
-import { Button, DurationInput, Field, Modal, inputCls, cx } from './ui';
-
-const SLOTS = ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '18:00'];
+import { proposedStarts } from '../lib/today';
+import FreeTimes from './FreeTimes';
+import { Button, DurationInput, Field, Modal, inputCls } from './ui';
 
 /** Planification rapide : date + créneau horaire + durée. */
 export default function ScheduleModal({ taskId, date: defaultDate, onClose }) {
   const { state, idx, actions } = useStore();
   const task = idx.taskById[taskId];
   const [date, setDate] = useState(task?.date || defaultDate || todayISO());
-  const [startTime, setStartTime] = useState(task?.startTime || '09:00');
   const [duration, setDuration] = useState(task?.estimatedMinutes || 60);
+  // Sans horaire : première heure libre du jour (hors activités obligatoires et autres éléments planifiés).
+  const [startTime, setStartTime] = useState(() => task?.startTime || proposedStarts(state, task?.date || defaultDate || todayISO(), task?.estimatedMinutes || 60, taskId, 1)[0] || '09:00');
   const [error, setError] = useState('');
   if (!task) return null;
 
@@ -60,23 +61,7 @@ export default function ScheduleModal({ taskId, date: defaultDate, onClose }) {
             <input type="time" className={inputCls} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
           </Field>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {SLOTS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStartTime(s)}
-              className={cx(
-                'rounded-md px-2 py-1 text-xs tabular-nums ring-1 ring-inset transition',
-                startTime === s
-                  ? 'bg-indigo-600 text-white ring-indigo-600'
-                  : 'text-zinc-600 ring-zinc-200 hover:bg-zinc-50 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
-              )}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+        <FreeTimes date={date} minutes={duration} value={startTime} excludeId={task.id} onPick={setStartTime} />
         <Field label="Durée">
           <DurationInput value={duration} onChange={setDuration} />
         </Field>

@@ -1,6 +1,6 @@
 // Écran « Aujourd'hui » et « Mes tâches » : prochain créneau libre, tâches qui y tiennent, horaires lisibles.
 import { addDays, fmtDate, minToTime, timeToMin, todayISO } from './dates';
-import { blockedIntervals, freeSlots, weekdayOf, effectiveProtections } from './capacity';
+import { blockedIntervals, commitmentIntervals, complement, freeSlots, mergeIntervals, weekdayOf, effectiveProtections } from './capacity';
 import { commitmentsOn } from './ramadan';
 import { effectiveHabits } from './habits';
 
@@ -77,3 +77,60 @@ export function tasksForSlot(state, minutes, date = todayISO()) {
 /** Libellé d'un créneau : « Aujourd'hui de 10 h 15 à 11 h ». */
 export const slotLabel = (slot) => `${dayLabel(slot.date)} de ${clock(slot.start)} à ${clock(slot.end)}`;
 export const slotTime = (slot) => minToTime(slot.start);
+
+/**
+ * Occupations d'un jour, nommées : activités obligatoires, temps réservés (prières, plages protégées,
+ * événements à heure fixe) et tâches déjà à horaire (sauf `excludeId`, la tâche qu'on place).
+ */
+export function dayBusy(state, date, excludeId = null) {
+  const settings = state.settings;
+  const list = commitmentIntervals(commitmentsOn(state.commitments || [], date, settings), weekdayOf(date)).map(([a, b, c]) => ({
+    a, b, kind: 'commitment', label: `l’activité obligatoire « ${c.title} »`,
+  }));
+  for (const [a, b] of blockedIntervals(date, settings, effectiveProtections(state), effectiveHabits(state)))
+    list.push({ a, b, kind: 'blocked', label: 'un temps réservé (prière, plage protégée ou événement)' });
+  for (const t of state.tasks) {
+    if (t.id === excludeId || t.date !== date || !t.startTime || t.status === 'postponed') continue;
+    const s = timeToMin(t.startTime);
+    list.push({ a: s, b: s + (t.estimatedMinutes || 30), kind: 'task', label: `la tâche « ${t.title} »` });
+  }
+  return list;
+}
+
+/**
+ * Heures de début libres (en minutes) pour `minutes` de travail le jour `date` : jamais pendant une activité
+ * obligatoire ni un autre élément planifié. Une proposition au début de chaque créneau libre, puis à chaque heure pleine.
+ */
+export function freeStarts(state, date, minutes, excludeId = null, { from = 0, max = 8 } = {}) {
+  const settings = state.settings;
+  const need = Math.max(5, Number(minutes) || 30);
+  const busy = mergeIntervals(dayBusy(state, date, excludeId).map((x) => [x.a, x.b]));
+  const out = [];
+  for (const [a0, b] of complement(busy, timeToMin(settings.dayStart), timeToMin(settings.dayEnd))) {
+    let a = Math.ceil(Math.max(a0, from) / 5) * 5;
+    while (a + need <= b && out.length < max) {
+      out.push(a);
+      a = (Math.floor(a / 60) + 1) * 60;
+    }
+  }
+  return out;
+}
+
+/** Ce qui occupe déjà le créneau (début « HH:MM », durée) : « l'activité obligatoire « Travail » (9 h – 17 h) », ou null s'il est libre. */
+export function slotConflict(state, date, startTime, minutes, excludeId = null) {
+  if (!date || !startTime) return null;
+  const s = timeToMin(startTime);
+  const e = s + Math.max(1, Number(minutes) || 30);
+  const order = { commitment: 0, task: 1, blocked: 2 };
+  const hit = dayBusy(state, date, excludeId)
+    .filter((x) => x.a < e && x.b > s)
+    .sort((x, y) => order[x.kind] - order[y.kind])[0];
+  return hit ? `${hit.label} (${clock(hit.a)} – ${clock(Math.min(hit.b, 1440))})` : null;
+}
+
+/** Heures libres proposées pour une tâche, à partir de maintenant si c'est aujourd'hui. */
+export function proposedStarts(state, date, minutes, excludeId = null, max = 8) {
+  if (!date) return [];
+  const from = date === todayISO() ? nowMinutes() : 0;
+  return freeStarts(state, date, minutes, excludeId, { from, max }).map(minToTime);
+}
