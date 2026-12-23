@@ -32,18 +32,26 @@ export function commitmentIntervals(commitments, weekday) {
   const res = [];
   const prev = (weekday + 6) % 7;
   for (const c of commitments) {
+    // Trajets (facultatifs) : temps pour s'y rendre avant le début et pour rentrer après la fin, occupés eux aussi.
+    const before = Math.max(0, Number(c.travelBefore) || 0);
+    const after = Math.max(0, Number(c.travelAfter) || 0);
     if (c.days.includes(weekday)) {
       const d = onWeekday(c, weekday);
       const s = timeToMin(d.start);
       const e = timeToMin(d.end);
+      if (before) res.push([Math.max(0, s - before), s, { ...d, travel: 'aller' }]);
       if (d.pause) res.push([s, timeToMin(d.pause.start), d], [timeToMin(d.pause.end), e, d]); // journée coupée
       else res.push([s, e > s ? e : 1440, d]);
+      if (after && e > s) res.push([e, Math.min(1440, e + after), { ...d, travel: 'retour' }]);
     }
     if (c.days.includes(prev)) {
       const d = onWeekday(c, prev);
       const s = timeToMin(d.start);
       const e = timeToMin(d.end);
-      if (e <= s && e > 0) res.push([0, e, d]); // fin, ce jour-ci, de l'activité commencée la veille
+      if (e <= s && e > 0) {
+        res.push([0, e, d]); // fin, ce jour-ci, de l'activité commencée la veille
+        if (after) res.push([e, Math.min(1440, e + after), { ...d, travel: 'retour' }]);
+      }
     }
   }
   return res;

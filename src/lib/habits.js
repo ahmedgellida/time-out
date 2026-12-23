@@ -331,6 +331,8 @@ export function habitIntervals(habits = [], date) {
     const h = atDate(h0, date);
     if (h.archived || !h.time || !h.minutes || h.frequency === 'weekly' || !isScheduled(h, date)) continue;
     const s = timeToMin(h.time);
+    const travel = h.location ? Math.max(0, Number(h.travelMinutes) || 0) : 0;
+    if (travel) out.push([Math.max(0, s - travel), s, { ...h, travel: 'aller' }]); // trajet pour s'y rendre
     out.push([s, Math.min(1440, s + h.minutes), h]);
   }
   return out;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
 import { commitmentWeeklyMinutes, hasDayHours } from '../lib/capacity';
-import { fmtMinutes } from '../lib/dates';
+import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { AltWeeksEditor, ExceptionsEditor, HoursEditor, SummerEditor, exceptionsEditList, hoursEditState, normalizeExceptions, normalizeHours } from './CommitmentHours';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 import { Crosshair, MapPin, Plus, X } from 'lucide-react';
@@ -62,7 +62,7 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
     const kept = places.filter((p) => String(p.name || '').trim() || p.url).map((p, i) => ({ ...p, name: String(p.name || '').trim() || `Lieu ${i + 1}` }));
     const names = kept.map((p) => p.name.toLowerCase());
     if (new Set(names).size !== names.length) return setError('Deux lieux portent le même nom : renommez-en un.');
-    const data = { title: form.title.trim(), type: form.type, days: form.days, ...main.ok, fill: form.type !== 'sleep' && form.fill !== false, skipHolidays: Boolean(form.skipHolidays), summer, altWeeks, exceptions: ex.ok, places: kept };
+    const data = { title: form.title.trim(), type: form.type, days: form.days, ...main.ok, fill: form.type !== 'sleep' && form.fill !== false, skipHolidays: Boolean(form.skipHolidays), summer, altWeeks, exceptions: ex.ok, places: kept, travelBefore: Math.max(0, Math.round(Number(form.travelBefore) || 0)), travelAfter: Math.max(0, Math.round(Number(form.travelAfter) || 0)) };
     if (editing) {
       actions.updateCommitment(commitment.id, data);
       // Lieu renommé ou replacé : les tâches de l'activité qui l'utilisent suivent.
@@ -139,6 +139,23 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
           <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
             Soit <span className="font-semibold">{fmtMinutes(commitmentWeeklyMinutes({ ...weekly, days: form.days }))}</span> par semaine{form.summer?.enabled || form.altWeeks?.enabled ? ' (semaine type, hors été)' : ''}.
           </p>
+        )}
+        {form.type !== 'sleep' && form.type !== 'commute' && (
+          <div className="commitment-travel rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <p className="text-sm font-medium">Temps de trajet (facultatif)</p>
+            <p className="mb-2 text-xs text-zinc-500">Ce temps n’est pas libre : aucune tâche ne vous sera proposée pendant le trajet.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Pour s’y rendre (min)">
+                <input type="number" min="0" max="240" step="5" inputMode="numeric" className={inputCls} value={form.travelBefore || ''} placeholder="0" onChange={set('travelBefore')} />
+              </Field>
+              <Field label="Pour rentrer (min)">
+                <input type="number" min="0" max="240" step="5" inputMode="numeric" className={inputCls} value={form.travelAfter || ''} placeholder="0" onChange={set('travelAfter')} />
+              </Field>
+            </div>
+            {Number(form.travelBefore) > 0 && /^\d\d:\d\d$/.test(form.start || '') && (
+              <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">Départ vers {minToTime(((timeToMin(form.start) - Number(form.travelBefore)) % 1440 + 1440) % 1440)} pour commencer à {form.start}.</p>
+            )}
+          </div>
         )}
         <SummerEditor value={form.summer} onChange={(summer) => patch({ summer })} days={allDays} />
         <AltWeeksEditor value={form.altWeeks} onChange={(altWeeks) => patch({ altWeeks })} />

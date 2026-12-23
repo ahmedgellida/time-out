@@ -30,6 +30,9 @@ export function dayLabel(iso, today = todayISO()) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Trajet pour se rendre au lieu d'une tâche (minutes), s'il est renseigné. */
+const taskTravel = (t) => (t.location ? Math.max(0, Number(t.travelMinutes) || 0) : 0);
+
 /** Créneaux libres d'un jour [début, fin] en minutes : activités, temps protégés, habitudes et tâches à horaire déduits. */
 export function daySlots(state, date) {
   const settings = state.settings;
@@ -37,7 +40,7 @@ export function daySlots(state, date) {
     .filter((t) => t.date === date && t.startTime && t.status !== 'postponed')
     .map((t) => {
       const s = timeToMin(t.startTime);
-      return [s, s + (t.estimatedMinutes || 30)];
+      return [Math.max(0, s - taskTravel(t)), s + (t.estimatedMinutes || 30)];
     });
   return freeSlots(commitmentsOn(state.commitments, date, settings), weekdayOf(date), settings, [
     ...busy,
@@ -85,13 +88,16 @@ export const slotTime = (slot) => minToTime(slot.start);
 export function dayBusy(state, date, excludeId = null) {
   const settings = state.settings;
   const list = commitmentIntervals(commitmentsOn(state.commitments || [], date, settings), weekdayOf(date)).map(([a, b, c]) => ({
-    a, b, kind: 'commitment', label: `l’activité obligatoire « ${c.title} »`,
+    a, b, kind: 'commitment',
+    label: c.travel === 'aller' ? `le trajet vers « ${c.title} »` : c.travel === 'retour' ? `le trajet retour de « ${c.title} »` : `l’activité obligatoire « ${c.title} »`,
   }));
   for (const [a, b] of blockedIntervals(date, settings, effectiveProtections(state), effectiveHabits(state)))
     list.push({ a, b, kind: 'blocked', label: 'un temps réservé (prière, plage protégée ou événement)' });
   for (const t of state.tasks) {
     if (t.id === excludeId || t.date !== date || !t.startTime || t.status === 'postponed') continue;
     const s = timeToMin(t.startTime);
+    const travel = taskTravel(t);
+    if (travel) list.push({ a: Math.max(0, s - travel), b: s, kind: 'task', label: `le trajet vers « ${t.title} »` });
     list.push({ a: s, b: s + (t.estimatedMinutes || 30), kind: 'task', label: `la tâche « ${t.title} »` });
   }
   return list;
