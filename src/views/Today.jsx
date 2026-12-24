@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck, Plus } from 'lucide-react';
+import { AlarmClock, CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck, Plus } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { doneDates, habitsForDay } from '../lib/habits';
@@ -12,7 +12,7 @@ import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
 import Planner from './Planner';
 import { BackButton } from './Ideas';
-import { LiveTravelPrompt, LocationLink, TravelBadge } from '../components/Location';
+import { LiveTravelPrompt, TravelBadge } from '../components/Location';
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
 const nowMinutes = () => {
@@ -123,6 +123,7 @@ export default function Today({ calendar = false }) {
           onStart={() => actions.startTimer(focus.task.id)}
           onDone={() => actions.setTaskStatus(focus.task.id, 'done')}
           onOpen={() => openModal('task', { task: focus.task })}
+          onLater={() => openModal('later', { taskId: focus.task.id })}
         />
         </div>
       ) : null}
@@ -169,48 +170,42 @@ export default function Today({ calendar = false }) {
   );
 }
 
-function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen }) {
+/** Tâche en cours ou suivante (haut du calendrier), en version compacte : Démarrer, Reporter, Terminer. */
+function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen, onLater }) {
   const t = focus.task;
   return (
-    <Card className="overflow-hidden">
-      <div className="h-1" style={{ background: color }} />
-      <div className="p-4 sm:p-5">
-        <div className={cx('text-xs font-semibold uppercase tracking-wide', focus.tone === 'indigo' ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}>
-          {running && <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-indigo-500" />}
-          {focus.label}
-        </div>
-        <button type="button" onClick={onOpen} className="mt-0.5 block text-left text-base font-semibold leading-snug hover:underline sm:mt-1 sm:text-lg">
-          {t.title}
-        </button>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-500">
-          {goal && (
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-              {goal.title}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" /> {fmtMinutes(t.estimatedMinutes)}
-            {spent > 0 && ` · ${fmtMinutes(spent)} faites`}
+    <Card className="focus-card overflow-hidden border-l-4 px-3.5 py-2.5" style={{ borderLeftColor: color }}>
+      <div className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide', focus.tone === 'indigo' ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}>
+        {running && <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-indigo-500" />}
+        <span className="truncate">{focus.label}</span>
+      </div>
+      <button type="button" onClick={onOpen} className="block w-full truncate text-left text-[15px] font-semibold leading-snug hover:underline">
+        {t.title}
+      </button>
+      <div className="flex min-w-0 items-center gap-x-2 text-xs text-zinc-500">
+        {goal && <span className="min-w-0 truncate">{goal.title}</span>}
+        <span className="flex shrink-0 items-center gap-1">
+          <Clock className="h-3 w-3" /> {fmtMinutes(t.estimatedMinutes)}
+          {spent > 0 && ` · ${fmtMinutes(spent)} faites`}
+        </span>
+        {t.location && <TravelBadge item={t} />}
+      </div>
+      <div className="mt-2 flex items-center gap-1.5">
+        {running ? (
+          <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-indigo-50 px-3 text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+            <Pause className="h-3.5 w-3.5" /> Chronomètre en cours
           </span>
-          <LocationLink location={t.location} url={t.locationUrl} className="max-w-full" />
-          {t.location && <TravelBadge item={t} />}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
-          {!running && (
-            <Button variant="primary" onClick={onStart}>
-              <Play className="h-4 w-4" /> Démarrer
-            </Button>
-          )}
-          {running && (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-              <Pause className="h-4 w-4" /> Chronomètre en cours (en bas de l'écran)
-            </span>
-          )}
-          <Button onClick={onDone}>
-            <Check className="h-4 w-4" /> Terminer
-          </Button>
-        </div>
+        ) : (
+          <button type="button" onClick={onStart} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-sm font-semibold text-white hover:bg-indigo-700">
+            <Play className="h-3.5 w-3.5" /> Démarrer
+          </button>
+        )}
+        <button type="button" onClick={onLater} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-zinc-100 px-3.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+          <AlarmClock className="h-3.5 w-3.5" /> Reporter
+        </button>
+        <button type="button" onClick={onDone} aria-label="Terminer" title="Terminer" className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
+          <Check className="h-4 w-4" />
+        </button>
       </div>
     </Card>
   );
