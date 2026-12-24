@@ -5,9 +5,7 @@ import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
 import { commitmentRangeLabel, commitmentsForDay, effectiveProtections, protectedIntervals, weeklyCapacity } from '../lib/capacity';
-import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
-import TimeOutCountdown from '../components/TimeOutCountdown';
-import { weekShareDetails } from '../lib/shareDetails';
+import { PlannedRing, plannedTaskMinutes } from '../components/PlannedShare';
 import { anchorDayLoad, anchorOf, anchorPeriod, fillAllowed, fillAnchor, fillAnchorDays, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
@@ -648,8 +646,8 @@ const DayStrip = forwardRef(function DayStrip({ date, sel = date, onPick, sticky
   );
 });
 
-/** Part du jour déjà planifiée, même encadré que Solde-time (#113). */
-function DayShare({ date }) {
+/** Répartition du temps du jour (petit anneau à côté du bouton Filtres) ; le compte à rebours est retiré du calendrier. */
+function DayRing({ date }) {
   const { state } = useStore();
   const day = useMemo(
     () => weeklyCapacity(state.commitments || [], state.settings, date, effectiveProtections(state), effectiveHabits(state)).days.find((x) => x.date === date),
@@ -658,20 +656,7 @@ function DayShare({ date }) {
   if (!day) return null;
   const T = todayISO();
   const title = date === T ? "Temps planifié aujourd'hui" : date === addDays(T, 1) ? 'Temps planifié demain' : `Temps planifié · ${fmtDate(date)}`;
-  // Même présentation que Solde-time : cercle, cases cliquables et compte à rebours de la dernière tâche du jour.
-  const details = weekShareDetails(state, { days: [day], busyMin: day.busyMin, habitMin: day.habitMin }, date, date);
-  return (
-    <PlannedShare
-      className="day-share"
-      title={title}
-      total={1440}
-      busyMin={day.busyMin}
-      habitMin={day.habitMin}
-      taskMin={plannedTaskMinutes(state.tasks, date)}
-      details={details}
-      aside={<TimeOutCountdown tasks={state.tasks} date={date} title="Time-Out du jour" />}
-    />
-  );
+  return <PlannedRing title={title} total={1440} busyMin={day.busyMin} habitMin={day.habitMin} taskMin={plannedTaskMinutes(state.tasks, date)} />;
 }
 
 function DayView({ date }) {
@@ -752,7 +737,6 @@ function DayView({ date }) {
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
       <ProtectedChips date={date} />
-      <DayShare date={date} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
         <span>{tasks.length} tâche(s)</span>
         <span>Charge planifiée : <span className="font-medium text-zinc-700 dark:text-zinc-300">{fmtMinutes(planned)}</span></span>
@@ -1524,6 +1508,7 @@ export default function Planner({ embedded = false }) {
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filtres{nFilters ? ` (${nFilters})` : ''}
             <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', showFilters && 'rotate-180')} />
           </button>
+          {mode === 'day' && <DayRing date={anchor} />}
           <div className={cx('w-full flex-wrap items-center gap-2 sm:contents', showFilters ? 'flex' : 'hidden')}>
           <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', goalSel ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
             <Filter className="h-3.5 w-3.5 shrink-0" />

@@ -126,3 +126,61 @@ function ShareRing({ parts, W, pct, label }) {
     </svg>
   );
 }
+
+/**
+ * Petit anneau de répartition du jour (barre d'outils du calendrier) : un toucher affiche le détail
+ * (activités obligatoires, événements, tâches prévues, non planifié).
+ */
+export function PlannedRing({ busyMin = 0, habitMin = 0, taskMin = 0, total = 1440, title = 'Temps planifié' }) {
+  const [open, setOpen] = useState(false);
+  const W = total;
+  const busy = Math.min(busyMin, W);
+  const events = Math.min(habitMin, W - busy);
+  const tasks = Math.min(taskMin, W - busy - events);
+  const planned = busy + events + tasks;
+  const pct = (m) => Math.round((m / W) * 100);
+  const parts = [
+    { key: 'busy', label: 'Activités obligatoires', min: busy, bar: 'bg-zinc-400 dark:bg-zinc-500', ring: 'stroke-zinc-400 dark:stroke-zinc-500' },
+    { key: 'events', label: 'Événements', min: events, bar: 'bg-emerald-500 dark:bg-emerald-400', ring: 'stroke-emerald-500 dark:stroke-emerald-400' },
+    { key: 'tasks', label: 'Tâches prévues', min: tasks, bar: 'bg-indigo-600 dark:bg-indigo-400', ring: 'stroke-indigo-600 dark:stroke-indigo-400' },
+    { key: 'free', label: 'Non planifié', min: W - planned, bar: 'bg-zinc-200 dark:bg-zinc-700' },
+  ];
+  const label = `${title} : ${pct(planned)} %. ${parts.map((p) => `${p.label} ${fmtHours(p.min)}`).join(', ')}`;
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <div className="planned-ring relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={label} title={label} className="flex h-11 w-11 items-center justify-center rounded-full">
+        <svg viewBox="0 0 100 100" className="h-10 w-10 -rotate-90" aria-hidden="true">
+          <circle cx="50" cy="50" r={R} fill="none" strokeWidth="14" className="stroke-zinc-200 dark:stroke-zinc-700" />
+          {parts
+            .filter((p) => p.ring && p.min > 0)
+            .map((p) => {
+              const len = (p.min / W) * C;
+              const arc = <circle key={p.key} cx="50" cy="50" r={R} fill="none" strokeWidth="14" className={p.ring} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} />;
+              offset += len;
+              return arc;
+            })}
+          <text x="50" y="50" transform="rotate(90 50 50)" textAnchor="middle" dominantBaseline="central" className="fill-zinc-900 text-[26px] font-bold dark:fill-zinc-100">
+            {pct(planned)}
+          </text>
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-12 z-20 w-60 rounded-2xl border border-zinc-200 bg-white p-3 text-left shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title} · {pct(planned)} %</div>
+          <ul className="space-y-1.5">
+            {parts.map((p) => (
+              <li key={p.key} className="flex items-center gap-2 text-sm">
+                <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', p.bar)} />
+                <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                <span className="tabular-nums font-semibold">{fmtHours(p.min)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
