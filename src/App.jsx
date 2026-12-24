@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Moon, Settings, Sun } from 'lucide-react';
+import { Moon, Sun, UserRound } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
 import TopNav, { SyncIndicator } from './components/Sidebar';
 import AlertsIndicator from './components/AlertsIndicator';
@@ -33,7 +33,7 @@ import DepartureModal from './components/DepartureModal';
 import AiGoalModal from './components/AiGoalModal';
 import DepartureBanner from './components/DepartureBanner';
 import DateCheckBanner from './components/DateCheckBanner';
-import AccountModal, { AuthReturn, ResetPasswordModal, captureAuthReturn } from './components/Account';
+import AccountModal, { AuthReturn, ResetPasswordModal, captureAuthReturn, displayName } from './components/Account';
 import NotSyncedBanner from './components/NotSyncedBanner';
 import AlertsBanner from './components/AlertsBanner';
 import LogoMark from './components/Logo';
@@ -103,6 +103,8 @@ const MODALS = {
 // on garde ce qu'il faut puis on nettoie l'adresse.
 captureAuthReturn();
 
+// Onglets du bas : l'en-tête montre le logo et le nom (décision 3).
+const BRAND_VIEWS = ['today', 'ideas', 'goals', 'capacity'];
 const VIEWS = ['today', 'calendar', 'tasks', 'ideas', 'idea', 'refine', 'dashboard', 'goals', 'goalsYear', 'goalsAll', 'stage', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
 const TITLES = {
   today: 'Aujourd’hui',
@@ -165,9 +167,18 @@ export default function App() {
 
         <main className="min-w-0">
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
-            <LogoMark size="h-7 w-7" glyph="h-4 w-4" />
-            <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-out'}</span>
-            <AlertsIndicator />
+            {/* Décision 3 : logo et nom (vers la vue d'ensemble) sur les onglets ; titre de la page ailleurs. */}
+            {BRAND_VIEWS.includes(route.view) ? (
+              <button type="button" onClick={() => navigate('dashboard')} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Time-Out : vue d’ensemble">
+                <LogoMark size="h-7 w-7" />
+                <span className="truncate text-[19px] font-bold tracking-tight">Time-Out</span>
+              </button>
+            ) : (
+              <>
+                <LogoMark size="h-6 w-6" />
+                <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
+              </>
+            )}
             <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
             <button
               type="button"
@@ -178,14 +189,15 @@ export default function App() {
             >
               {state.theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
+            <AlertsIndicator />
             <button
               type="button"
               onClick={() => openModal('settings')}
-              className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              aria-label="Paramètres"
-              title="Paramètres"
+              className="ml-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[15px] font-bold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-200"
+              aria-label="Réglages"
+              title="Réglages"
             >
-              <Settings className="h-5 w-5" />
+              {(displayName(state.settings) || '').trim().charAt(0).toUpperCase() || <UserRound className="h-5 w-5" />}
             </button>
           </header>
 

@@ -60,8 +60,8 @@ export default function GoalHero({ goal, stats }) {
         </button>
       </div>
 
-      <HeroCard motif="flag" eyebrow={`${goalYear(goal)} · ${qty ? 'Par quantité' : 'Par étapes'}`} title={goal.title}>
-        <GoalBar goal={goal} stats={stats} onDark className="mb-3 mt-1 max-w-[230px]" />
+      <HeroCard scene="sommet" eyebrow={`${goalYear(goal)} · ${qty ? 'Par quantité' : 'Par étapes'}`} title={goal.title}>
+        <GoalBar goal={goal} stats={stats} onScene className="mb-3 mt-1 max-w-[200px]" />
         <span className="font-bold">{progressLabel(goal, stats)}</span>
       </HeroCard>
 

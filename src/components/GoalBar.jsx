@@ -5,9 +5,10 @@ import { isQuantity } from '../lib/stages';
  * Barre de progression d'un objectif (maquette 06) : continue pour une quantité, segmentée pour des étapes.
  * onDark : sur la carte violette (blanc sur blanc translucide).
  */
-export default function GoalBar({ goal, stats, onDark = false, className }) {
-  const track = onDark ? 'bg-white/30' : 'bg-indigo-100 dark:bg-indigo-500/20';
-  const fill = onDark ? 'bg-white' : 'bg-indigo-600';
+export default function GoalBar({ goal, stats, onDark = false, onScene = false, className }) {
+  // onScene : sur un paysage (indigo en thème clair, blanc en thème sombre).
+  const track = onScene ? 'bg-indigo-600/15 dark:bg-white/30' : onDark ? 'bg-white/30' : 'bg-indigo-100 dark:bg-indigo-500/20';
+  const fill = onScene ? 'bg-indigo-600 dark:bg-white' : onDark ? 'bg-white' : 'bg-indigo-600';
   const segments = !isQuantity(goal) && stats?.milestonesTotal > 0 && stats.milestonesTotal <= 12 ? stats.milestonesTotal : 0;
   if (segments)
     return (

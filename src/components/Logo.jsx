@@ -1,23 +1,22 @@
 /**
- * Logo Time-out (charte v2) : cadran ouvert, trois marches et un point (l'objectif).
- * Symbole seul en dessous de 100 px de large ; blanc sur fond mauve, mauve sur fond clair.
+ * Symbole Time-Out (refonte du designer, décision 1 : nom conservé, nouveau symbole) :
+ * anneau ouvert, aiguille et pointe corail. Indigo sur fond clair, lavande en thème sombre.
  */
-const SYMBOL =
-  'M351.31727 30.09243 A236 236 0 1 0 467.67002 191 H367 A20 20 0 0 0 347 211 V264 H265 A20 20 0 0 0 245 284 V337 H163 A20 20 0 0 0 143 357 V388.94443 A179 179 0 1 1 320.65884 78.28545 A90 90 0 0 1 351.31727 30.09243 Z';
-
 export function LogoGlyph({ className = 'h-4 w-4' }) {
   return (
-    <svg viewBox="0 0 472 472" className={className} fill="currentColor" aria-hidden="true">
-      <path d={SYMBOL} />
-      <circle cx="408" cy="100" r="56" />
+    <svg viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
+      <path d="M22 4.7A15 15 0 1 0 35.1 18" stroke="currentColor" strokeWidth="7.5" strokeLinecap="round" />
+      <path d="M17.3 17.1 28 11.6l-5.3 10.9a4 4 0 1 1-5.4-5.4" fill="currentColor" />
+      <circle cx="32.3" cy="7" r="4.65" fill="#FF835F" />
     </svg>
   );
 }
 
-export default function LogoMark({ size = 'h-8 w-8', glyph = 'h-[18px] w-[18px]' }) {
+/** Symbole seul (en-tête) : `size` fixe la taille ; `glyph` est conservé pour compatibilité. */
+export default function LogoMark({ size = 'h-8 w-8' }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-[28%] bg-gradient-to-br from-[#6F61EA] to-[#4839C8] text-white shadow-sm shadow-indigo-600/30 ${size}`}>
-      <LogoGlyph className={glyph} />
+    <span className={`flex shrink-0 items-center justify-center text-[#5B4CE6] dark:text-[#B2A8FF] ${size}`}>
+      <LogoGlyph className="h-full w-full" />
     </span>
   );
 }

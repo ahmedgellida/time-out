@@ -95,12 +95,12 @@ export default function Goals() {
       </div>
 
       {hero ? (
-        <HeroCard motif="flag" eyebrow={`Objectif ${goalYear(hero)}`} title={hero.title} onClick={() => navigate('goal', hero.id)}>
-          <GoalBar goal={hero} stats={idx.goalStats[hero.id]} onDark className="mb-3 mt-1 max-w-[230px]" />
+        <HeroCard scene="sommet" eyebrow={`En cours · ${goalYear(hero)}`} title={hero.title} onClick={() => navigate('goal', hero.id)}>
+          <GoalBar goal={hero} stats={idx.goalStats[hero.id]} onScene className="mb-3 mt-1 max-w-[200px]" />
           <span className="font-bold">{progressLabel(hero, idx.goalStats[hero.id])}</span>
         </HeroCard>
       ) : (
-        <HeroCard motif="flag" eyebrow={`Objectif ${year}`} title="Choisis ton cap" onClick={() => openModal('goal')}>
+        <HeroCard scene="sommet" eyebrow={`Objectif ${year}`} title="Choisis ton cap" onClick={() => openModal('goal')}>
           <span className="inline-flex items-center gap-2 font-bold">
             <Plus className="h-4 w-4" /> Créer un objectif
           </span>

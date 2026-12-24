@@ -1,7 +1,7 @@
 // Voyant « Alertes application fermée » de l'en-tête (#84) : vert quand tout est en place pour recevoir
 // les rappels Time-Out fermé, orange (ou rouge si bloquées) sinon, avec la raison.
 import { useCallback, useEffect, useState } from 'react';
-import { BellOff, BellRing } from 'lucide-react';
+import { Bell, BellOff } from 'lucide-react';
 import { useUI } from '../store/store';
 import { getReminderConfig, notifPermission, notifSupported } from '../lib/reminders';
 import { currentSubscription, lastScheduleError, lastScheduleSync, pushSupported, supabaseReady } from '../lib/push';
@@ -54,11 +54,11 @@ export default function AlertsIndicator() {
     };
   }, [refresh]);
 
-  if (!st || st.level === 'none') return null;
-  const ok = st.level === 'ok';
-  const Icon = ok ? BellRing : BellOff;
+  const level = st?.level || 'none';
+  const ok = level === 'ok' || level === 'none';
+  const Icon = level === 'bad' ? BellOff : Bell;
   const click = async () => {
-    if (st.fix === 'enable') {
+    if (st?.fix === 'enable') {
       // Toucher = geste de l'utilisateur : l'iPhone accepte alors le réabonnement.
       setBusy(true);
       try {
@@ -69,25 +69,29 @@ export default function AlertsIndicator() {
       }
       return;
     }
-    openModal('settings', { section: st.fix === 'sync' ? 'sync' : 'reminders' });
+    openModal('settings', { section: st?.fix === 'sync' ? 'sync' : 'reminders' });
   };
+  // Décision 3 : une cloche ; point ambre ou rouge si les alertes demandent une action sur cet appareil.
+  const label = st?.reason || 'Alertes et rappels';
   return (
     <button
       type="button"
       onClick={click}
       disabled={busy}
-      title={st.reason}
-      aria-label={st.reason}
-      className={cx(
-        'alerts-indicator flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ring-1 ring-inset',
-        ok && 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
-        st.level === 'warn' && 'bg-amber-50 text-amber-700 ring-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
-        st.level === 'bad' && 'bg-rose-50 text-rose-700 ring-rose-300 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30'
-      )}
-      data-level={st.level}
+      title={label}
+      aria-label={label}
+      data-level={level}
+      className="alerts-indicator relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
     >
-      <Icon className={cx('h-3.5 w-3.5', busy && 'animate-pulse')} />
-      <span>{busy ? '…' : st.label}</span>
+      <Icon className={cx('h-5 w-5', busy && 'animate-pulse')} />
+      {!ok && (
+        <span
+          className={cx(
+            'absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-zinc-900',
+            level === 'bad' ? 'bg-rose-500' : 'bg-[#FF835F]'
+          )}
+        />
+      )}
     </button>
   );
 }

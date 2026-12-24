@@ -1,4 +1,11 @@
 import { cx } from './ui';
+import lac from '../assets/illustrations/lac.svg';
+import lacNuit from '../assets/illustrations/lac-nuit.svg';
+import sommet from '../assets/illustrations/sommet.svg';
+import sommetNuit from '../assets/illustrations/sommet-nuit.svg';
+
+// Paysages du designer (décision 2 : lac pour le temps libre, sommet pour les objectifs), jour et nuit.
+const SCENES = { lac: [lac, lacNuit], sommet: [sommet, sommetNuit] };
 
 // Carte d'en-tête des maquettes Time-out : fond violet, cercles concentriques, trois marches et un motif
 // (soleil, ampoule, drapeau, coche…). Couleurs de base de l'application (décision du 22/12/2026).
@@ -85,24 +92,35 @@ function Decor({ motif, compact }) {
  * eyebrow : petite ligne au-dessus du titre ; title : grand texte ; children : pied (ligne d'info, bouton…).
  * big : titre en très grand (durée « 45 min »). onClick : toute la carte est un bouton.
  */
-export default function HeroCard({ eyebrow, title, children, motif = 'sun', big = false, compact = false, onClick, className }) {
+export default function HeroCard({ eyebrow, title, children, motif = 'sun', scene = null, big = false, compact = false, onClick, className }) {
   const Tag = onClick ? 'button' : 'div';
+  const pics = scene && SCENES[scene];
   return (
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cx(
-        'relative block w-full overflow-hidden rounded-[22px] bg-indigo-600 text-left text-white shadow-sm shadow-indigo-600/20',
-        compact ? 'min-h-[118px] px-5 py-4' : 'min-h-[150px] px-6 py-5',
+        'relative block w-full overflow-hidden rounded-[22px] text-left',
+        pics
+          ? 'hero-scene bg-[#EEECFF] text-[#191A30] shadow-sm shadow-indigo-900/5 dark:bg-[#1D1E30] dark:text-white'
+          : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20',
+        compact ? 'min-h-[118px] px-5 py-4' : pics ? 'min-h-[168px] px-5 py-5' : 'min-h-[150px] px-6 py-5',
         onClick && 'transition active:scale-[0.99]',
         className
       )}
     >
-      <Decor motif={motif} compact={compact} />
-      <div className="relative max-w-[68%]">
-        {eyebrow && <div className="text-[15px] font-bold text-white/90">{eyebrow}</div>}
+      {pics ? (
+        <>
+          <img src={pics[0]} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right dark:hidden" />
+          <img src={pics[1]} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-right dark:block" />
+        </>
+      ) : (
+        <Decor motif={motif} compact={compact} />
+      )}
+      <div className={cx('relative', pics ? 'max-w-[62%]' : 'max-w-[68%]')}>
+        {eyebrow && <div className={cx('text-[15px] font-bold', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{eyebrow}</div>}
         {title && <div className={cx('font-bold leading-tight', big ? 'mt-1 text-[44px] leading-none tracking-tight' : 'mt-1 text-[26px]')}>{title}</div>}
-        {children && <div className="mt-3 text-[15px] text-white/90">{children}</div>}
+        {children && <div className={cx('mt-3 text-[15px]', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{children}</div>}
       </div>
     </Tag>
   );

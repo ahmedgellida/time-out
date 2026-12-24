@@ -91,11 +91,14 @@ export default function Home() {
       <DayAssistant now={now} />
 
       {slot ? (
-        <HeroCard motif="sun" eyebrow={slot.date === T ? 'Prochain créneau libre' : `Prochain créneau libre · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
-          De {clock(slot.start)} à {clock(slot.end)}
+        <HeroCard scene="lac" eyebrow={slot.date === T ? 'Prochain créneau' : `Prochain créneau · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
+          <span className="block">De {clock(slot.start)} à {clock(slot.end)}</span>
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-[15px] font-bold text-white shadow-sm dark:bg-[#6C5AEE]">
+            Planifier <ArrowRight className="h-4 w-4" />
+          </span>
         </HeroCard>
       ) : (
-        <HeroCard motif="sun" eyebrow="Prochain créneau libre" title="Semaine pleine">
+        <HeroCard scene="lac" eyebrow="Prochain créneau" title="Semaine pleine">
           Aucun créneau d’au moins 15 min dans les 7 prochains jours.
         </HeroCard>
       )}
