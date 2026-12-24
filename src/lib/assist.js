@@ -1,8 +1,8 @@
 // Assistant du jour : alertes au fil de la journée pour avancer ou reprogrammer des tâches,
 // avec des propositions qui respectent les activités obligatoires, les trajets et les autres éléments planifiés.
-import { addDays, minToTime, timeToMin, todayISO } from './dates';
+import { addDays, fmtDate, minToTime, timeToMin, todayISO } from './dates';
 import { complement, mergeIntervals } from './capacity';
-import { dayBusy, nowMinutes, clock, dayLabel } from './today';
+import { dayBusy, nowMinutes, clock, dayLabel, dur as fmtDur } from './today';
 import { dayConflictList, travelInto } from './conflicts';
 import { anchorOf } from './taskAnchor';
 import { overdueTasks } from './reschedule';
@@ -55,7 +55,8 @@ export function proposeSlots(state, task, { now = new Date(), days = 7, max = 3,
  * Alertes du moment : trajets impossibles (à venir), tâches manquées aujourd'hui, tâche à avancer
  * quand on est libre maintenant. → [{ id, kind, title, text, task, proposals }]
  */
-export function assistItems(state, idx, now = new Date()) {
+// options : lateMax (tâches manquées listées, 2 par défaut), allDays (aussi les jours passés : fenêtre « Alertes du jour »).
+export function assistItems(state, idx, now = new Date(), { lateMax = 2, allDays = false } = {}) {
   const today = todayISO();
   const nm = nowMinutes(now);
   const items = [];
@@ -83,7 +84,7 @@ export function assistItems(state, idx, now = new Date()) {
   }
 
   // 2. Tâches d'aujourd'hui manquées (créneau passé, rien d'enregistré).
-  for (const t of overdueTasks(state, idx, now).filter((x) => x.date === today && movable(x)).slice(0, 2)) {
+  for (const t of overdueTasks(state, idx, now).filter((x) => (allDays || x.date === today) && x.startTime && movable(x)).slice(0, lateMax)) {
     if (seen.has(t.id)) continue;
     seen.add(t.id);
     items.push({
@@ -91,6 +92,7 @@ export function assistItems(state, idx, now = new Date()) {
       kind: 'late',
       title: 'Tâche manquée',
       text: `« ${t.title} » était prévue à ${clock(timeToMin(t.startTime))}. Choisissez un nouveau créneau libre :`,
+      when: `${t.date === today ? 'Aujourd’hui' : t.date === addDays(today, -1) ? 'Hier' : fmtDate(t.date, { weekday: 'short', day: 'numeric', month: 'short' })} à ${clock(timeToMin(t.startTime))} · ${fmtDur(Math.max(5, Number(t.estimatedMinutes) || 30))}`,
       task: t,
       action: 'Reprogrammer',
       proposals: proposeSlots(state, t, { now }),

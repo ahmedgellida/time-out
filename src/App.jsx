@@ -40,7 +40,7 @@ import LogoMark from './components/Logo';
 import MissedAlertsBanner from './components/MissedAlertsBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
-import AlertStack from './components/AlertStack';
+import AlertsCenter from './components/AlertsCenter';
 import PullToSync from './components/PullToSync';
 import Toast from './components/Toast';
 import LockGate from './components/LockScreen';
@@ -166,12 +166,12 @@ export default function App() {
         <TopNav />
 
         <main className="min-w-0">
-          <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
+          <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 max-[360px]:gap-1 max-[360px]:px-3 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
             {/* Décision 3 : logo et nom (vers la vue d'ensemble) sur les onglets ; titre de la page ailleurs. */}
             {BRAND_VIEWS.includes(route.view) ? (
               <button type="button" onClick={() => navigate('dashboard')} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Time-Out : vue d’ensemble">
                 <LogoMark size="h-7 w-7" />
-                <span className="truncate text-[19px] font-bold tracking-tight">Time-Out</span>
+                <span className="truncate text-[19px] font-bold tracking-tight max-[360px]:text-[17px]">Time-Out</span>
               </button>
             ) : (
               <>
@@ -201,15 +201,14 @@ export default function App() {
             </button>
           </header>
 
-          <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 sm:px-6 lg:px-8 lg:pt-8">
+          <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 max-[360px]:px-3.5 [@media(max-height:650px)]:pt-3 sm:px-6 lg:px-8 lg:pt-8">
             <div className="-mx-3 mb-2 max-w-sm lg:hidden">
               <InstallApp />
             </div>
             <UpdateBanner />
             <AutoFillBanner />
-            {/* Décision 7 : les alertes ne s'affichent que sur l'écran Aujourd'hui, en une ligne repliée. */}
-            {route.view === 'today' && (
-            <AlertStack>
+            {/* Refonte, décision 5 : les bandeaux d'alerte sont dans la fenêtre « Alertes du jour » (cloche, ligne d'Aujourd'hui). */}
+            <AlertsCenter mountBanners={route.view === 'today'}>
               <AlertsBanner />
               <MissedAlertsBanner />
               <RescheduleBanner />
@@ -218,8 +217,7 @@ export default function App() {
               <NotSyncedBanner />
               <ReportBanner />
               <BackupBanner />
-            </AlertStack>
-            )}
+            </AlertsCenter>
             <div key={`${route.view}/${route.goalId || ''}`} className="page-enter">
             {route.view === 'today' && <Home />}
             {route.view === 'calendar' && <Today calendar />}

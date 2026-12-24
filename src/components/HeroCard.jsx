@@ -104,7 +104,7 @@ export default function HeroCard({ eyebrow, title, children, motif = 'sun', scen
         pics
           ? 'hero-scene bg-[#EEECFF] text-[#191A30] shadow-sm shadow-indigo-900/5 dark:bg-[#1D1E30] dark:text-white'
           : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20',
-        compact ? 'min-h-[118px] px-5 py-4' : pics ? 'min-h-[168px] px-5 py-5' : 'min-h-[150px] px-6 py-5',
+        compact ? 'min-h-[118px] px-5 py-4' : pics ? 'min-h-[168px] px-5 py-5 [@media(max-height:650px)]:min-h-[116px] [@media(max-height:650px)]:py-3' : 'min-h-[150px] px-6 py-5',
         onClick && 'transition active:scale-[0.99]',
         className
       )}
@@ -119,8 +119,8 @@ export default function HeroCard({ eyebrow, title, children, motif = 'sun', scen
       )}
       <div className={cx('relative', pics ? 'max-w-[62%]' : 'max-w-[68%]')}>
         {eyebrow && <div className={cx('text-[15px] font-bold', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{eyebrow}</div>}
-        {title && <div className={cx('font-bold leading-tight', big ? 'mt-1 text-[44px] leading-none tracking-tight' : 'mt-1 text-[26px]')}>{title}</div>}
-        {children && <div className={cx('mt-3 text-[15px]', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{children}</div>}
+        {title && <div className={cx('font-bold leading-tight', big ? 'mt-1 text-[44px] leading-none tracking-tight [@media(max-height:650px)]:text-[30px]' : 'mt-1 text-[26px] [@media(max-height:650px)]:text-[22px]')}>{title}</div>}
+        {children && <div className={cx('mt-3 text-[15px] [@media(max-height:650px)]:mt-1.5', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{children}</div>}
       </div>
     </Tag>
   );

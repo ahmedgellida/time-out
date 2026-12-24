@@ -2,11 +2,10 @@
 // les rappels Time-Out fermé, orange (ou rouge si bloquées) sinon, avec la raison.
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
-import { useUI } from '../store/store';
+import { openAlerts, useAlerts } from '../lib/alertsBus';
 import { getReminderConfig, notifPermission, notifSupported } from '../lib/reminders';
 import { currentSubscription, lastScheduleError, lastScheduleSync, pushSupported, supabaseReady } from '../lib/push';
 import { isIOS, isStandalone } from '../lib/install';
-import { enableAlerts } from './AlertsBanner';
 import { cx } from './ui';
 
 /**
@@ -33,9 +32,7 @@ export async function closedAlertsState() {
 }
 
 export default function AlertsIndicator() {
-  const { openModal } = useUI();
   const [st, setSt] = useState(null);
-  const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => {
     closedAlertsState().then(setSt).catch(() => {});
   }, []);
@@ -54,41 +51,31 @@ export default function AlertsIndicator() {
     };
   }, [refresh]);
 
+  const counts = useAlerts();
   const level = st?.level || 'none';
-  const ok = level === 'ok' || level === 'none';
+  // Point : alertes de l'appareil à régler, tâches à replanifier ou points à vérifier.
+  const ok = (level === 'ok' || level === 'none') && !counts.replan && !counts.checks;
   const Icon = level === 'bad' ? BellOff : Bell;
-  const click = async () => {
-    if (st?.fix === 'enable') {
-      // Toucher = geste de l'utilisateur : l'iPhone accepte alors le réabonnement.
-      setBusy(true);
-      try {
-        await enableAlerts();
-      } finally {
-        setBusy(false);
-        refresh();
-      }
-      return;
-    }
-    openModal('settings', { section: st?.fix === 'sync' ? 'sync' : 'reminders' });
-  };
+  // Décision 5 : la cloche ouvre « Alertes du jour » (l'activation des alertes y figure dans « À vérifier »).
+  const click = () => openAlerts();
   // Décision 3 : une cloche ; point ambre ou rouge si les alertes demandent une action sur cet appareil.
-  const label = st?.reason || 'Alertes et rappels';
+  const n = counts.replan + counts.checks;
+  const label = n ? `Alertes du jour : ${n} point${n > 1 ? 's' : ''}` : 'Alertes du jour';
   return (
     <button
       type="button"
       onClick={click}
-      disabled={busy}
       title={label}
       aria-label={label}
       data-level={level}
       className="alerts-indicator relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
     >
-      <Icon className={cx('h-5 w-5', busy && 'animate-pulse')} />
+      <Icon className="h-5 w-5" />
       {!ok && (
         <span
           className={cx(
             'absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-zinc-900',
-            level === 'bad' ? 'bg-rose-500' : 'bg-[#FF835F]'
+            level === 'bad' || counts.replan ? 'bg-rose-500' : 'bg-[#FF835F]'
           )}
         />
       )}
