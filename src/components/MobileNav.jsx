@@ -19,7 +19,7 @@ function Tab({ view, label, icon: Icon, also }) {
       {/* Trait au-dessus de l'onglet actif */}
       <span className={cx('absolute top-0 h-[3px] w-12 rounded-b-full', active ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-transparent')} aria-hidden="true" />
       <Icon className="h-6 w-6" strokeWidth={2} />
-      <span className="max-w-full truncate">{label}</span>
+      <span className="keep-line max-w-full truncate">{label}</span>
     </button>
   );
 }

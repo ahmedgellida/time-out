@@ -45,3 +45,6 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
 /* Téléphone : pas de surlignage gris au toucher. */
 html { -webkit-tap-highlight-color: transparent; }
+/* Textes complets : pas de « … », retour à la ligne automatique (sauf champs et .keep-line). */
+.truncate:not(input):not(select):not(.keep-line) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+.line-clamp-2, .line-clamp-3, .line-clamp-4 { display: block; -webkit-line-clamp: unset; overflow: visible; }

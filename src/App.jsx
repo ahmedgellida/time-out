@@ -171,12 +171,12 @@ export default function App() {
             {BRAND_VIEWS.includes(route.view) ? (
               <button type="button" onClick={() => navigate('dashboard')} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Time-Out : vue d’ensemble">
                 <LogoMark size="h-7 w-7" />
-                <span className="truncate text-[19px] font-bold tracking-tight max-[360px]:text-[17px]">Time-Out</span>
+                <span className="keep-line truncate text-[19px] font-bold tracking-tight max-[360px]:text-[17px]">Time-Out</span>
               </button>
             ) : (
               <>
                 <LogoMark size="h-6 w-6" />
-                <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
+                <span className="keep-line flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
               </>
             )}
             <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
