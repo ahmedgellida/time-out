@@ -118,7 +118,7 @@ export default function HeroCard({ eyebrow, title, children, motif = 'sun', scen
         <Decor motif={motif} compact={compact} />
       )}
       <div className={cx('relative', pics ? 'max-w-[62%]' : 'max-w-[68%]')}>
-        {eyebrow && <div className={cx('text-[15px] font-bold', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{eyebrow}</div>}
+        {eyebrow && <div className={cx('text-[15px] font-bold', pics && 'whitespace-nowrap max-[360px]:text-[13px]', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{eyebrow}</div>}
         {title && <div className={cx('font-bold leading-tight', big ? 'mt-1 text-[44px] leading-none tracking-tight [@media(max-height:650px)]:text-[30px]' : 'mt-1 text-[26px] [@media(max-height:650px)]:text-[22px]')}>{title}</div>}
         {children && <div className={cx('mt-3 text-[15px] [@media(max-height:650px)]:mt-1.5', pics ? 'text-[#3a3c58] dark:text-white/90' : 'text-white/90')}>{children}</div>}
       </div>

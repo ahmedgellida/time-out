@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlarmClock, ArrowRight, CalendarDays, ChevronRight, FastForward, AlertTriangle } from 'lucide-react';
+import { AlarmClock, ArrowRight, CalendarDays, CalendarPlus, ChevronRight, FastForward, AlertTriangle, Inbox } from 'lucide-react';
 import { dayConflicts } from '../lib/conflicts';
 import { useStore, useUI } from '../store/store';
 import HeroCard from '../components/HeroCard';
@@ -60,7 +60,11 @@ export default function Home() {
   const [pa, pb, ptitle] = PERIODS[pi];
   const shown = remainingIn(PERIODS[pi]);
   const later = items.filter((x) => x.start >= pb).length;
-  const untimed = state.tasks.filter((t) => t.date === T && !t.startTime && isOpen(t)).length;
+  // Tâches à programmer : celles du jour sans horaire d'abord, puis celles sans date.
+  const toPlan = useMemo(() => {
+    const open = state.tasks.filter((t) => isOpen(t) && !t.startTime && (t.date === T || !t.date));
+    return [...open.filter((t) => t.date === T), ...open.filter((t) => !t.date)];
+  }, [state.tasks, T]);
 
   // Le créneau libre est dans la grande carte (maquette E01) : la liste ne montre que les éléments du jour.
   const rows = shown.map((x) => ({ ...x, at: x.start }));
@@ -73,7 +77,10 @@ export default function Home() {
   const { checks } = useAlerts();
   const move = useMoveTask();
   const vh = useViewportHeight();
-  const visible = rows.slice(0, vh < 650 ? 2 : vh < 760 ? 3 : 4);
+  const visible = rows.slice(0, (vh < 650 ? 2 : vh < 760 ? 3 : 4) - (toPlan.length ? 1 : 0) || 1);
+  const planShown = toPlan.slice(0, vh < 650 ? 0 : vh < 900 && rows.length ? 1 : 2);
+  // « Placer » : dans le prochain créneau libre si la tâche y tient, sinon la fiche pour choisir date et heure.
+  const place = (t) => (slot && (t.estimatedMinutes || 0) > 0 && t.estimatedMinutes <= slot.minutes ? openModal('planSlot', { slot, taskId: t.id }) : openModal('task', { task: t }));
   const hiddenRows = rows.length - visible.length;
 
   return (
@@ -98,14 +105,14 @@ export default function Home() {
       <IncomingSharesList />
 
       {slot ? (
-        <HeroCard scene="lac" eyebrow={slot.date === T ? 'Prochain créneau' : `Prochain créneau · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
+        <HeroCard scene="lac" eyebrow={slot.date === T ? 'Prochain créneau libre' : `Prochain créneau libre · ${dayLabel(slot.date)}`} title={dur(slot.minutes)} big onClick={planSuggested}>
           <span className="block">De {clock(slot.start)} à {clock(slot.end)}</span>
           <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-[15px] font-bold text-white shadow-sm dark:bg-[#6C5AEE] [@media(max-height:650px)]:mt-1.5 [@media(max-height:650px)]:py-1 [@media(max-height:650px)]:text-[14px]">
             Planifier <ArrowRight className="h-4 w-4" />
           </span>
         </HeroCard>
       ) : (
-        <HeroCard scene="lac" eyebrow="Prochain créneau" title="Semaine pleine">
+        <HeroCard scene="lac" eyebrow="Prochain créneau libre" title="Semaine pleine">
           Aucun créneau d’au moins 15 min dans les 7 prochains jours.
         </HeroCard>
       )}
@@ -174,12 +181,36 @@ export default function Home() {
               Ensuite : {hiddenRows + (pi < PERIODS.length - 1 ? later : 0)} élément{hiddenRows + later > 1 ? 's' : ''} plus tard
             </button>
           )}
-          {untimed > 0 && (
-            <button type="button" onClick={() => navigate('tasks')} className="font-bold text-indigo-600 dark:text-indigo-400">
-              {untimed} tâche{untimed > 1 ? 's' : ''} du jour sans horaire
-            </button>
-          )}
         </div>
+
+        {toPlan.length > 0 && (
+          <div className="to-plan mt-4 rounded-[22px] border border-indigo-100 bg-white p-4 shadow-sm dark:border-indigo-500/25 dark:bg-[#1D1E30] [@media(max-height:650px)]:mt-2 [@media(max-height:650px)]:p-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 max-[360px]:hidden shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-[#B2A8FF]">
+                <Inbox className="h-5 w-5" />
+              </span>
+              <h3 className="keep-line min-w-0 flex-1 whitespace-nowrap text-[17px] font-bold">
+                À programmer <span className="ml-1 rounded-full bg-indigo-600 px-2 py-0.5 align-middle text-[13px] text-white dark:bg-[#6C5AEE]">{toPlan.length}</span>
+              </h3>
+              <button type="button" onClick={() => navigate('tasks')} className="flex items-center gap-0.5 text-[14px] font-bold text-indigo-600 dark:text-indigo-400">
+                <span className="max-[360px]:hidden">Tout voir</span> <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            {planShown.length > 0 && <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+              {planShown.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 py-2.5 [@media(max-height:650px)]:py-1.5">
+                  <button type="button" onClick={() => openModal('task', { task: t })} className="min-w-0 flex-1 text-left">
+                    <span className="block text-[16px] font-semibold leading-snug">{t.title}</span>
+                    <span className="block text-[14px] text-zinc-500">{[t.date === T ? 'Aujourd’hui · sans horaire' : 'Sans date', t.estimatedMinutes ? dur(t.estimatedMinutes) : null].filter(Boolean).join(' · ')}</span>
+                  </button>
+                  <button type="button" onClick={() => place(t)} className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-indigo-50 px-3.5 text-[14px] font-bold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-[#B2A8FF]">
+                    <CalendarPlus className="h-4 w-4" /> Placer
+                  </button>
+                </li>
+              ))}
+            </ul>}
+          </div>
+        )}
       </section>
 
       {/* Décision 5 : une seule ligne ; elle ouvre « Alertes du jour » (comme la cloche). */}
