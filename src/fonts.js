@@ -1,4 +1,4 @@
-// Police de la charte Time-out : DM Sans Regular (400) et Bold (700), intégrée à l'application
+// Police de la charte Out-Time : DM Sans Regular (400) et Bold (700), intégrée à l'application
 // (hors ligne, sans service externe). Licence SIL Open Font License 1.1 : src/assets/fonts/OFL.txt.
 import regular from './assets/fonts/DMSans_400Regular.ttf?url';
 import bold from './assets/fonts/DMSans_700Bold.ttf?url';

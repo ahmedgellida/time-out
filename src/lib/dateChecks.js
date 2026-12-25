@@ -55,7 +55,7 @@ export function observationNotification(x) {
   return {
     key: `obs:${x.id}`,
     title: `Ce soir : observation du croissant`,
-    body: `${x.label} estimé ${fmtDate(x.from, { weekday: 'long', day: 'numeric', month: 'long' })}. Dès l’annonce officielle, confirmez ou décalez d’un jour dans Time-Out.`,
+    body: `${x.label} estimé ${fmtDate(x.from, { weekday: 'long', day: 'numeric', month: 'long' })}. Dès l’annonce officielle, confirmez ou décalez d’un jour dans Out-Time.`,
     url: './#/today',
   };
 }
@@ -82,7 +82,7 @@ export function checkNotification(x) {
   return {
     key: `chk:${x.id}`,
     title: `${x.label} ${checkWhen(x)} : date estimée`,
-    body: x.canShift ? 'Vérifiez l’annonce officielle, puis confirmez ou décalez d’un jour dans Time-Out.' : 'Vérifiez la date annoncée, puis confirmez-la dans Time-Out.',
+    body: x.canShift ? 'Vérifiez l’annonce officielle, puis confirmez ou décalez d’un jour dans Out-Time.' : 'Vérifiez la date annoncée, puis confirmez-la dans Out-Time.',
     url: './#/today',
   };
 }

@@ -170,7 +170,7 @@ export async function changeEmail(cfg, email, current, newEmail) {
   if (error) throw new Error(frError(error));
 }
 
-/** « Mot de passe oublié » : envoie un lien qui ouvre Time-Out pour choisir un nouveau mot de passe. */
+/** « Mot de passe oublié » : envoie un lien qui ouvre Out-Time pour choisir un nouveau mot de passe. */
 export async function sendPasswordReset(cfg, email) {
   const sb = await getClient(cfg);
   const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: SITE_URL });

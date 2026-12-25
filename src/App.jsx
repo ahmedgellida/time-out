@@ -169,14 +169,14 @@ export default function App() {
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 max-[360px]:gap-1 max-[360px]:px-3 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
             {/* Décision 3 : logo et nom (vers la vue d'ensemble) sur les onglets ; titre de la page ailleurs. */}
             {BRAND_VIEWS.includes(route.view) ? (
-              <button type="button" onClick={() => navigate('dashboard')} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Time-Out : vue d’ensemble">
+              <button type="button" onClick={() => navigate('dashboard')} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Out-Time : vue d’ensemble">
                 <LogoMark size="h-7 w-7" />
-                <span className="keep-line truncate text-[19px] font-bold tracking-tight max-[360px]:text-[17px]">Time-Out</span>
+                <span className="keep-line truncate text-[19px] font-bold tracking-tight max-[360px]:text-[17px]">Out-Time</span>
               </button>
             ) : (
               <>
                 <LogoMark size="h-6 w-6" />
-                <span className="keep-line flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
+                <span className="keep-line flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Out-Time'}</span>
               </>
             )}
             <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />

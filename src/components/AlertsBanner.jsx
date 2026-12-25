@@ -60,8 +60,8 @@ export async function enableAlerts() {
   }
   await systemNotify({
     key: 'test',
-    title: 'Time-Out : alertes activées',
-    body: closed ? 'Vous serez prévenu de vos tâches et événements, même application fermée.' : 'Vous serez prévenu de vos tâches et événements quand Time-Out est ouvert.',
+    title: 'Out-Time : alertes activées',
+    body: closed ? 'Vous serez prévenu de vos tâches et événements, même application fermée.' : 'Vous serez prévenu de vos tâches et événements quand Out-Time est ouvert.',
     url: './#/today',
   });
   return {
@@ -69,8 +69,8 @@ export async function enableAlerts() {
     text: closed
       ? 'Alertes activées, y compris application fermée. Pour qu’elles s’affichent en grand en haut de l’écran avec sonnerie : Réglages ⚙ → Rappels → « Grande notification en haut de l’écran ».'
       : supabaseReady()
-        ? `Alertes activées quand Time-Out est ouvert.${warn}`
-        : 'Alertes activées quand Time-Out est ouvert. Pour les recevoir application fermée, connectez-vous (bouton « Se connecter »), puis revenez ici.',
+        ? `Alertes activées quand Out-Time est ouvert.${warn}`
+        : 'Alertes activées quand Out-Time est ouvert. Pour les recevoir application fermée, connectez-vous (bouton « Se connecter »), puis revenez ici.',
     closed,
   };
 }
@@ -118,11 +118,11 @@ export default function AlertsBanner() {
   };
 
   const text = {
-    'ios-install': 'Sur iPhone, les alertes ne marchent que dans l’application installée : Safari → Partager → « Sur l’écran d’accueil », puis ouvrez Time-Out depuis son icône.',
+    'ios-install': 'Sur iPhone, les alertes ne marchent que dans l’application installée : Safari → Partager → « Sur l’écran d’accueil », puis ouvrez Out-Time depuis son icône.',
     off: 'Les alertes ne sont pas activées sur cet appareil : vous ne serez pas prévenu de vos tâches ni de vos événements.',
     denied:
-      'Les notifications sont bloquées pour Time-Out. Débloquez-les : sur ordinateur, icône à gauche de l’adresse → Notifications → Autoriser ; sur Android, appui long sur l’icône de l’application → Infos → Notifications.',
-    closed: 'Les alertes ne fonctionnent que lorsque Time-Out est ouvert. Activez-les aussi application fermée.',
+      'Les notifications sont bloquées pour Out-Time. Débloquez-les : sur ordinateur, icône à gauche de l’adresse → Notifications → Autoriser ; sur Android, appui long sur l’icône de l’application → Infos → Notifications.',
+    closed: 'Les alertes ne fonctionnent que lorsque Out-Time est ouvert. Activez-les aussi application fermée.',
     ok: '',
   }[status];
 

@@ -49,7 +49,7 @@ export default function ReportModal({ kind: initialKind = 'month', ym: initialYm
   const exportPdf = () => {
     if (savedTitle.current == null) savedTitle.current = document.title;
     // Le titre du document devient le nom de fichier proposé pour le PDF.
-    document.title = kind === 'year' ? `Time-Out – Bilan annuel ${year}` : `Time-Out – Bilan ${monthLabel(ym)}`;
+    document.title = kind === 'year' ? `Out-Time – Bilan annuel ${year}` : `Out-Time – Bilan ${monthLabel(ym)}`;
     document.body.classList.add('printing-report');
     requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   };

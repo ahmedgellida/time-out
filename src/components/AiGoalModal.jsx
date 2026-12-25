@@ -160,7 +160,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
                 ? "L'IA reçoit l'objectif, cette étape, ses tâches faites et restantes, et votre temps disponible. Elle propose les tâches manquantes et, si besoin, une nouvelle date."
                 : "L'IA reçoit l'objectif, ses étapes, leur avancement et leurs tâches, et votre temps disponible. Elle propose ce qui manque : tâches à ajouter, nouvelles étapes, dates à revoir."}{' '}
               {PROVIDERS[getAiProvider()].server
-                ? 'Avec l’IA Time-Out incluse (quota mensuel de votre compte).'
+                ? 'Avec l’IA Out-Time incluse (quota mensuel de votre compte).'
                 : `Avec votre clé API (${providerName()}) : ${PROVIDERS[getAiProvider()].free ? 'offre gratuite, nombre de demandes limité' : 'coût à votre charge, en général quelques centimes'}.`}
             </p>
             {milestone && (

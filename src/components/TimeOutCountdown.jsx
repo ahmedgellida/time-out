@@ -58,10 +58,10 @@ function Digits({ values, dim }) {
 }
 
 /**
- * Compte à rebours « Time-Out » : temps restant, à la seconde, jusqu'à la fin de la dernière tâche planifiée
+ * Compte à rebours « Out-Time » : temps restant, à la seconde, jusqu'à la fin de la dernière tâche planifiée
  * (toutes dates confondues, ou seulement le jour `date` si fourni).
  */
-export default function TimeOutCountdown({ tasks, date, title = 'Time-Out' }) {
+export default function TimeOutCountdown({ tasks, date, title = 'Out-Time' }) {
   const last = useMemo(() => lastPlannedTask(date ? (tasks || []).filter((t) => t.date === date) : tasks), [tasks, date]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

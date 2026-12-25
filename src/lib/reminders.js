@@ -1,5 +1,5 @@
 // Rappels des tâches du jour.
-// Aucun serveur : les rappels sont calculés sur l'appareil tant que Time-Out est ouvert
+// Aucun serveur : les rappels sont calculés sur l'appareil tant que Out-Time est ouvert
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
 import { haptic } from './haptic';
@@ -147,7 +147,7 @@ export function extraAlerts(state, idx, cfg, date) {
       min: Math.max(0, leave - 30),
       kind: 'conflict',
       title: `⚠ Trajet impossible · ${x.item.title}`,
-      body: `${x.msg} Ouvrez Time-Out pour reprogrammer.`,
+      body: `${x.msg} Ouvrez Out-Time pour reprogrammer.`,
       url: './#/today',
     });
   }
@@ -204,7 +204,7 @@ export async function shareNotifPrefs(cfg = getReminderConfig()) {
 }
 /**
  * Alerte dans l'application ouverte : vibration + court carillon (le rappel serveur n'est pas
- * affiché quand Time-Out est à l'écran, c'est donc la seule alerte audible à ce moment-là).
+ * affiché quand Out-Time est à l'écran, c'est donc la seule alerte audible à ce moment-là).
  * iPhone : Safari bloque le son tant qu'il n'a pas été « débloqué » par un toucher, et n'a pas
  * d'API Vibration. unlockAlarmAudio() est donc appelé au premier toucher (voir ReminderManager),
  * et un retour haptique de secours remplace la vibration.

@@ -1,4 +1,4 @@
-// Time-Out : IA incluse (Supabase Edge Function « ai »).
+// Out-Time : IA incluse (Supabase Edge Function « ai »).
 // L'application envoie une demande (consigne, texte, format JSON attendu) ; la fonction vérifie le compte
 // et le quota, appelle Claude avec la clé du service (jamais envoyée aux appareils), note l'usage et
 // renvoie la réponse. Les textes envoyés ne sont pas enregistrés : seulement les compteurs (table ai_usage).
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: auth, error: authError } = await admin.auth.getUser(jwt);
-  if (authError || !auth?.user) return json({ error: 'Session expirée : reconnectez-vous à votre compte Time-Out.', code: 'auth' }, 401);
+  if (authError || !auth?.user) return json({ error: 'Session expirée : reconnectez-vous à votre compte Out-Time.', code: 'auth' }, 401);
   const userId = auth.user.id;
 
   let body: { kind?: string; system?: string; user?: string; schema?: Record<string, unknown> };

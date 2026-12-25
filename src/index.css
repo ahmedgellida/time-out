@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
-/* Charte Time-out : DM Sans partout, titres en gras (voir CHARTE.md). */
+/* Charte Out-Time : DM Sans partout, titres en gras (voir CHARTE.md). */
 @layer base {
   h1, h2, h3, .font-display { font-family: theme('fontFamily.display'); word-spacing: 0.06em; }
   h1 { letter-spacing: -0.015em; }

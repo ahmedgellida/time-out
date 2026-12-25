@@ -475,7 +475,7 @@ export default function SyncSection() {
                     setMsg('');
                     try {
                       await sendPasswordReset(sbProject, email);
-                      setMsg(`Lien envoyé à ${email.trim()} (pensez aux indésirables). Ouvrez-le : Time-Out vous demandera le nouveau mot de passe, puis connectez-vous ici avec lui.`);
+                      setMsg(`Lien envoyé à ${email.trim()} (pensez aux indésirables). Ouvrez-le : Out-Time vous demandera le nouveau mot de passe, puis connectez-vous ici avec lui.`);
                     } catch (e) {
                       setMsg(e.message);
                     } finally {
@@ -505,7 +505,7 @@ export default function SyncSection() {
               <a href={TOKEN_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-indigo-600 underline dark:text-indigo-400">
                 ici <ExternalLink className="h-3 w-3" />
               </a>{' '}
-              : nom « Time-Out », expiration au choix, <b>Permissions → Account → Gists : Read and write</b> (rien d'autre).
+              : nom « Out-Time », expiration au choix, <b>Permissions → Account → Gists : Read and write</b> (rien d'autre).
             </li>
             <li>Choisissez une phrase secrète : la même sur le PC et le téléphone. Elle chiffre vos données et ne peut pas être récupérée.</li>
             <li>Saisissez les deux ci-dessous, sur chaque appareil.</li>

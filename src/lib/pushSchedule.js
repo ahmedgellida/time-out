@@ -168,7 +168,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
   const sorted = kept.sort((a, b) => a.fireAt.localeCompare(b.fireAt));
   // Notifications discrètes : rien de vos données ne quitte l'appareil en clair.
   if (c.pushDiscreet) {
-    return sorted.map((x) => ({ ...x, title: 'Time-Out', body: discreetBody(x.key, x.fireAt) }));
+    return sorted.map((x) => ({ ...x, title: 'Out-Time', body: discreetBody(x.key, x.fireAt) }));
   }
   return sorted;
 }

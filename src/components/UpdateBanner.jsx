@@ -48,7 +48,7 @@ export default function UpdateBanner() {
   return (
     <div className="mb-4 flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
       <RefreshCw className="h-4 w-4 shrink-0" />
-      <span className="flex-1">Nouvelle version de Time-Out disponible.</span>
+      <span className="flex-1">Nouvelle version de Out-Time disponible.</span>
       <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
         Mettre à jour
       </Button>

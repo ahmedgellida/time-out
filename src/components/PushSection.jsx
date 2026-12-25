@@ -37,7 +37,7 @@ export default function PushSection({ cfg, save }) {
         {on && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Actifs</span>}
       </div>
       {!pushSupported() ? (
-        <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications push. Sur iPhone : installez Time-Out sur l'écran d'accueil (iOS 16.4 ou plus).</p>
+        <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications push. Sur iPhone : installez Out-Time sur l'écran d'accueil (iOS 16.4 ou plus).</p>
       ) : !ready ? (
         <p className="flex gap-1.5 text-zinc-500">
           <CloudOff className="h-3.5 w-3.5 shrink-0" /> Nécessite la synchronisation Supabase (section « Synchronisation PC ↔ téléphone »).
@@ -45,7 +45,7 @@ export default function PushSection({ cfg, save }) {
       ) : (
         <>
           <p className="text-zinc-500">
-            Le serveur Supabase envoie chaque rappel à son heure, même si Time-Out est fermé. Le programme des 3 prochains jours est mis à jour à chaque modification, depuis
+            Le serveur Supabase envoie chaque rappel à son heure, même si Out-Time est fermé. Le programme des 3 prochains jours est mis à jour à chaque modification, depuis
             n'importe lequel de vos appareils.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -58,7 +58,7 @@ export default function PushSection({ cfg, save }) {
                     act(async () => {
                       window.dispatchEvent(new Event('stepstime-push'));
                       await sendTestPush();
-                    }, 'Test programmé : fermez Time-Out, la notification arrive dans la minute.')
+                    }, 'Test programmé : fermez Out-Time, la notification arrive dans la minute.')
                   }
                 >
                   <Send className="h-3.5 w-3.5" /> Tester (application fermée)

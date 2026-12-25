@@ -105,7 +105,7 @@ export default function CalendarExportModal({ onClose }) {
           <li className={step}>
             <span className={num}>1</span>
             <span>
-              Première fois : créez un agenda <b>« Time-Out »</b> séparé de votre agenda principal.{' '}
+              Première fois : créez un agenda <b>« Out-Time »</b> séparé de votre agenda principal.{' '}
               <a className={link} href={GCAL_CREATE} target="_blank" rel="noreferrer">
                 Créer l'agenda <ExternalLink className="h-3 w-3" />
               </a>
@@ -114,7 +114,7 @@ export default function CalendarExportModal({ onClose }) {
           <li className={step}>
             <span className={num}>2</span>
             <span>
-              Sur ordinateur, <b>Importer</b> le fichier téléchargé en choisissant l'agenda « Time-Out » (l'appli Google Agenda du téléphone ne sait pas importer).{' '}
+              Sur ordinateur, <b>Importer</b> le fichier téléchargé en choisissant l'agenda « Out-Time » (l'appli Google Agenda du téléphone ne sait pas importer).{' '}
               <a className={link} href={GCAL_IMPORT} target="_blank" rel="noreferrer">
                 Ouvrir l'import <ExternalLink className="h-3 w-3" />
               </a>
@@ -123,15 +123,15 @@ export default function CalendarExportModal({ onClose }) {
           <li className={step}>
             <span className={num}>3</span>
             <span>
-              Google Agenda ignore généralement les alarmes des fichiers importés : dans les paramètres de l'agenda « Time-Out », réglez{' '}
-              <b>Notifications par défaut → 5 minutes avant</b>. Les rappels arrivent alors sur le téléphone, même Time-Out fermé.
+              Google Agenda ignore généralement les alarmes des fichiers importés : dans les paramètres de l'agenda « Out-Time », réglez{' '}
+              <b>Notifications par défaut → 5 minutes avant</b>. Les rappels arrivent alors sur le téléphone, même Out-Time fermé.
             </span>
           </li>
           <li className={step}>
             <span className={num}>4</span>
             <span>
               Après une replanification, exportez et importez à nouveau : chaque tâche garde le même identifiant, donc elle est en principe mise à jour sans doublon. Les tâches
-              supprimées ou terminées dans Time-Out ne sont pas retirées de l'agenda ; pour repartir de zéro, supprimez l'agenda « Time-Out », recréez-le puis importez.
+              supprimées ou terminées dans Out-Time ne sont pas retirées de l'agenda ; pour repartir de zéro, supprimez l'agenda « Out-Time », recréez-le puis importez.
             </span>
           </li>
         </ol>

@@ -1,5 +1,5 @@
 /**
- * Symbole Time-Out (refonte du designer, décision 1 : nom conservé, nouveau symbole) :
+ * Symbole Out-Time (refonte du designer, décision 1 : nom conservé, nouveau symbole) :
  * anneau ouvert, aiguille et pointe corail. Indigo sur fond clair, lavande en thème sombre.
  */
 export function LogoGlyph({ className = 'h-4 w-4' }) {

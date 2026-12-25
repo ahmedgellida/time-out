@@ -122,7 +122,7 @@ export function AccountChip({ className }) {
                 <Lock className="h-4 w-4 text-zinc-500" /> Verrouiller
               </button>
             )}
-            <button role="menuitem" type="button" disabled={Boolean(busy)} onClick={() => window.confirm('Ajouter un utilisateur ? Time-Out redémarre sur un espace vide ; vos données restent gardées ici.') && go(null)} className={item}>
+            <button role="menuitem" type="button" disabled={Boolean(busy)} onClick={() => window.confirm('Ajouter un utilisateur ? Out-Time redémarre sur un espace vide ; vos données restent gardées ici.') && go(null)} className={item}>
               {busy === 'new' ? <RefreshCw className="h-4 w-4 animate-spin text-zinc-500" /> : <UserPlus className="h-4 w-4 text-zinc-500" />} Ajouter un utilisateur
             </button>
             <button role="menuitem" type="button" onClick={() => (setMenu(false), openModal('account'))} className={item}>
@@ -241,7 +241,7 @@ function PhraseForm({ cfg }) {
       setCur('');
       setNext('');
       setConf('');
-      return 'Phrase secrète changée. Sur vos autres appareils, Time-Out la demandera : saisissez la nouvelle phrase dans Paramètres › Synchronisation.';
+      return 'Phrase secrète changée. Sur vos autres appareils, Out-Time la demandera : saisissez la nouvelle phrase dans Paramètres › Synchronisation.';
     });
   };
   return (
@@ -371,8 +371,8 @@ function ProfilesBlock({ name, cfg }) {
   const go = async (id, label) => {
     const unsynced = !isConfigured(cfg);
     const text = id
-      ? `Passer à ${label} ? Time-Out redémarre sur son espace. Vos données restent gardées sur cet appareil et vous retrouverez tout en revenant.`
-      : `Ajouter un utilisateur ? Time-Out redémarre sur un espace vide où il pourra se connecter à son compte ou créer le sien. Vos données restent gardées sur cet appareil${unsynced ? '' : ' et synchronisées'} ; vous pourrez revenir à tout moment ici.`;
+      ? `Passer à ${label} ? Out-Time redémarre sur son espace. Vos données restent gardées sur cet appareil et vous retrouverez tout en revenant.`
+      : `Ajouter un utilisateur ? Out-Time redémarre sur un espace vide où il pourra se connecter à son compte ou créer le sien. Vos données restent gardées sur cet appareil${unsynced ? '' : ' et synchronisées'} ; vous pourrez revenir à tout moment ici.`;
     if (!window.confirm(text)) return;
     setBusy(true);
     try {
@@ -542,7 +542,7 @@ function PinForm({ synced, name }) {
     return (
       <div className="space-y-2">
         <p className="text-xs text-zinc-500">
-          Le code est demandé à l’ouverture de Time-Out et quand on passe sur votre espace : un proche qui utilise le même appareil ne voit pas vos données.
+          Le code est demandé à l’ouverture de Out-Time et quand on passe sur votre espace : un proche qui utilise le même appareil ne voit pas vos données.
         </p>
         {!synced && <p className="text-xs text-amber-700 dark:text-amber-400">Sans compte connecté, un code oublié ne pourra pas être réinitialisé.</p>}
         {mode === 'change' && <Field label="Code actuel">{pinInput(cur, setCur, 'Code actuel')}</Field>}
@@ -654,7 +654,7 @@ function DevicesForm({ cfg }) {
         );
       })}
       <p className="text-xs text-zinc-500">
-        Un appareil apparaît après sa première synchronisation avec cette version de Time-Out. Appareil perdu ? Retirez-le ici{providerOf(cfg) === 'supabase' ? ', ou utilisez « Se déconnecter › Tous mes appareils »' : ''}.
+        Un appareil apparaît après sa première synchronisation avec cette version de Out-Time. Appareil perdu ? Retirez-le ici{providerOf(cfg) === 'supabase' ? ', ou utilisez « Se déconnecter › Tous mes appareils »' : ''}.
       </p>
     </div>
   );
@@ -944,7 +944,7 @@ export function ResetPasswordModal({ onClose }) {
       <div className="reset-password space-y-3">
         {!done && (
           <>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Choisissez le nouveau mot de passe de votre compte Time-Out.</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Choisissez le nouveau mot de passe de votre compte Out-Time.</p>
             <Field label="Nouveau mot de passe (8 caractères minimum)">{pw(next, setNext, 'new-password')}</Field>
             <Field label="Confirmer le mot de passe">{pw(conf, setConf, 'new-password')}</Field>
           </>

@@ -181,7 +181,7 @@ export default function SettingsModal({ onClose, section = null }) {
     device: `${theme} · « Ma journée » ${dayNoticeOn() ? 'activée' : 'désactivée'}`,
     reminders: rc.enabled ? `Activés · matin ${rc.morning ? rc.morningTime : 'non'} · soir ${rc.evening !== false ? rc.eveningTime || '21:00' : 'non'}` : 'Désactivés sur cet appareil',
     sync: isConfigured(syncCfg) ? 'Synchronisation configurée' : 'Non configurée : données sur cet appareil seulement',
-    ai: getAiProvider() === 'timeout' ? (getAiKey() ? 'IA Time-Out incluse · compte connecté' : 'IA Time-Out : connectez votre compte') : getAiKey() ? `${providerName()} · clé enregistrée sur cet appareil` : 'Aucune clé : facultatif',
+    ai: getAiProvider() === 'timeout' ? (getAiKey() ? 'IA Out-Time incluse · compte connecté' : 'IA Out-Time : connectez votre compte') : getAiKey() ? `${providerName()} · clé enregistrée sur cet appareil` : 'Aucune clé : facultatif',
     backup: state.settings.backup?.enabled ? `Activée · dernière : ${state.backupInfo?.lastAt ? new Date(state.backupInfo.lastAt).toLocaleDateString('fr-FR') : 'jamais'}` : 'Désactivée',
     data: 'Exporter, importer, exemple, tout effacer',
     planning: planningSummary(state.settings),

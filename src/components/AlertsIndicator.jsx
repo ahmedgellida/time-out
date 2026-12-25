@@ -1,5 +1,5 @@
 // Voyant « Alertes application fermée » de l'en-tête (#84) : vert quand tout est en place pour recevoir
-// les rappels Time-Out fermé, orange (ou rouge si bloquées) sinon, avec la raison.
+// les rappels Out-Time fermé, orange (ou rouge si bloquées) sinon, avec la raison.
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 import { openAlerts, useAlerts } from '../lib/alertsBus';
@@ -14,10 +14,10 @@ import { cx } from './ui';
  * 'none' : impossible sur ce navigateur (pas de notifications push) : pas de voyant.
  */
 export async function closedAlertsState() {
-  if (isIOS() && !isStandalone()) return { level: 'warn', label: 'Alertes', reason: 'Installez Time-Out sur l’écran d’accueil (Partager › Sur l’écran d’accueil) pour recevoir les alertes.', fix: 'settings' };
+  if (isIOS() && !isStandalone()) return { level: 'warn', label: 'Alertes', reason: 'Installez Out-Time sur l’écran d’accueil (Partager › Sur l’écran d’accueil) pour recevoir les alertes.', fix: 'settings' };
   if (!notifSupported() || !pushSupported()) return { level: 'none' };
   const perm = notifPermission();
-  if (perm === 'denied') return { level: 'bad', label: 'Bloquées', reason: 'Notifications bloquées : autorisez-les dans les réglages du téléphone (Notifications › Time-Out).', fix: 'settings' };
+  if (perm === 'denied') return { level: 'bad', label: 'Bloquées', reason: 'Notifications bloquées : autorisez-les dans les réglages du téléphone (Notifications › Out-Time).', fix: 'settings' };
   if (!getReminderConfig().enabled || perm !== 'granted') return { level: 'warn', label: 'À activer', reason: 'Alertes non activées sur cet appareil : touchez pour les activer.', fix: 'enable' };
   if (!supabaseReady()) return { level: 'warn', label: 'App ouverte', reason: 'Alertes seulement application ouverte : connectez la synchronisation pour les recevoir application fermée.', fix: 'sync' };
   const sub = await currentSubscription().catch(() => null);

@@ -1,5 +1,5 @@
 // Assistant IA : propose les étapes, leurs dates et les tâches chiffrées d'un objectif, et saisit des tâches.
-// - IA Time-Out (incluse) : fonction Supabase « ai » appelée avec la session du compte ; la clé Anthropic
+// - IA Out-Time (incluse) : fonction Supabase « ai » appelée avec la session du compte ; la clé Anthropic
 //   reste sur le serveur, qui applique un quota mensuel par compte (voir supabase/functions/ai).
 // Sinon, appel direct du navigateur vers le fournisseur choisi, avec la clé de l'utilisateur :
 // - Anthropic (Claude) : SDK officiel, sortie JSON structurée ;
@@ -24,7 +24,7 @@ export const DEFAULT_AI_MODEL = 'claude-opus-5-5';
  */
 export const PROVIDERS = {
   // IA incluse : passe par la fonction Supabase « ai » (clé du service côté serveur, quota mensuel par compte).
-  timeout: { label: 'IA Time-Out (incluse)', note: 'Sans clé · avec votre compte Time-Out connecté', server: true, keyHint: '', defaultModel: 'Time-Out' },
+  timeout: { label: 'IA Out-Time (incluse)', note: 'Sans clé · avec votre compte Out-Time connecté', server: true, keyHint: '', defaultModel: 'Out-Time' },
   anthropic: { label: 'Anthropic (Claude)', note: 'Payant · le plus précis', keyUrl: 'https://console.anthropic.com/settings/keys', keyHint: 'sk-ant-…', defaultModel: DEFAULT_AI_MODEL },
   gemini: {
     label: 'Google Gemini',
@@ -81,7 +81,7 @@ export const getAiProvider = () => {
   return localStorage.getItem(keySlot('anthropic')) ? 'anthropic' : DEFAULT_PROVIDER;
 };
 export const setAiProvider = (p) => localStorage.setItem('stepstime-ai-provider', p);
-/** Compte Time-Out (Supabase) connecté sur cet appareil ? */
+/** Compte Out-Time (Supabase) connecté sur cet appareil ? */
 export const timeoutConnected = () => {
   const cfg = getConfig();
   return providerOf(cfg) === 'supabase' && isConfigured(cfg);
@@ -108,7 +108,7 @@ export const looksLikeKey = (k, p = getAiProvider()) => {
 export const providerName = (p = getAiProvider()) => PROVIDERS[p]?.label.split(' (')[0] || p;
 
 /** Libellé court du modèle utilisé (affichage du coût). */
-export const modelLabel = (model, p = getAiProvider()) => (p === 'timeout' ? 'IA Time-Out' : p === 'anthropic' ? AI_MODELS[model]?.label.split(' (')[0] || model : `${providerName(p)} · ${model}`);
+export const modelLabel = (model, p = getAiProvider()) => (p === 'timeout' ? 'IA Out-Time' : p === 'anthropic' ? AI_MODELS[model]?.label.split(' (')[0] || model : `${providerName(p)} · ${model}`);
 
 /** Coût estimé en dollars d'une réponse ; 0 pour une offre gratuite. */
 export function costOf(usage, model, p = 'anthropic') {
@@ -177,7 +177,7 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `Tu es un coach de planification pour l'application Time-Out. À partir d'un objectif personnel ou professionnel, tu proposes un découpage réaliste en étapes (jalons) datées, chacune avec des tâches concrètes et une durée estimée par tâche.
+const SYSTEM = `Tu es un coach de planification pour l'application Out-Time. À partir d'un objectif personnel ou professionnel, tu proposes un découpage réaliste en étapes (jalons) datées, chacune avec des tâches concrètes et une durée estimée par tâche.
 Règles :
 - Réponds en français.
 - 3 à 8 étapes, dans l'ordre, chacune avec 2 à 8 tâches. Les dates cibles sont croissantes, comprises entre la date de début et l'échéance ; la dernière étape se termine à l'échéance.
@@ -237,7 +237,7 @@ async function callJson({ provider = 'anthropic', apiKey, model, system, user, s
 /** Message quand l'assistant n'est pas prêt : compte à connecter (IA incluse) ou clé à saisir. */
 export function noKeyError(provider = getAiProvider(), usage = 'l’assistant') {
   if (provider === 'timeout')
-    return new AiError('nokey', `Connectez-vous à votre compte Time-Out (Paramètres → Mon compte) pour utiliser ${usage} : l'IA est incluse, sans clé.`);
+    return new AiError('nokey', `Connectez-vous à votre compte Out-Time (Paramètres → Mon compte) pour utiliser ${usage} : l'IA est incluse, sans clé.`);
   return new AiError('nokey', `Ajoutez votre clé API ${providerName(provider)} dans Paramètres → Assistant IA pour utiliser ${usage}.`);
 }
 
@@ -271,8 +271,8 @@ async function invokeAi(body) {
     }
     if (info.quota) lastQuota = info.quota;
     if (error.name === 'FunctionsFetchError') throw new AiError('network', 'Connexion impossible : vérifiez votre accès à Internet.');
-    if (status === 404) throw new AiError('config', "L'IA Time-Out n'est pas encore activée sur le serveur. Choisissez un autre fournisseur dans Paramètres → Assistant IA.");
-    if (status === 401) throw new AiError('auth', info.error || 'Session expirée : reconnectez-vous à votre compte Time-Out (Paramètres → Mon compte).');
+    if (status === 404) throw new AiError('config', "L'IA Out-Time n'est pas encore activée sur le serveur. Choisissez un autre fournisseur dans Paramètres → Assistant IA.");
+    if (status === 401) throw new AiError('auth', info.error || 'Session expirée : reconnectez-vous à votre compte Out-Time (Paramètres → Mon compte).');
     if (status === 429) throw new AiError(info.code === 'rate' ? 'rate' : 'quota', info.error || 'Quota IA atteint.');
     throw new AiError(info.code || 'api', info.error || `Erreur du service IA (${status || '?'}) : réessayez plus tard.`);
   }
@@ -282,7 +282,7 @@ async function invokeAi(body) {
 
 async function callServer({ kind, system, user, schema }) {
   const out = await invokeAi({ kind, system, user, schema });
-  return { data: parseJson(out.text), cost: 0, model: out.model || 'Time-Out', quota: out.quota || null };
+  return { data: parseJson(out.text), cost: 0, model: out.model || 'Out-Time', quota: out.quota || null };
 }
 
 /** Quota du mois pour l'IA incluse (sans appeler le modèle). */
@@ -353,7 +353,7 @@ async function callOpenAiCompatible({ provider, apiKey, model, system, user, sch
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
-        ...(provider === 'openrouter' ? { 'X-Title': 'Time-Out' } : {}),
+        ...(provider === 'openrouter' ? { 'X-Title': 'Out-Time' } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -483,7 +483,7 @@ export function describeGoal(goal, idx, today = todayISO()) {
   return { text: lines.filter(Boolean).join('\n'), refs };
 }
 
-const SYSTEM_GOAL = `Tu es un coach de planification pour l'application Time-Out. On te donne un objectif EN COURS, avec ses étapes (référencées E1, E2…), leur avancement et leurs tâches.
+const SYSTEM_GOAL = `Tu es un coach de planification pour l'application Out-Time. On te donne un objectif EN COURS, avec ses étapes (référencées E1, E2…), leur avancement et leurs tâches.
 Ta mission : compléter le plan pour atteindre l'objectif d'ici l'échéance, sans refaire ce qui existe.
 Règles :
 - Réponds en français.
@@ -544,7 +544,7 @@ export async function suggestGoalUpdate(goal, idx, context = {}, { provider = ge
 const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const clampDate = (d, a, b) => (d < a ? a : d > b ? b : d);
 
-const SYSTEM_MILESTONE = `Tu es un coach de planification pour l'application Time-Out. On te donne UNE étape d'un objectif, avec ses tâches faites et restantes.
+const SYSTEM_MILESTONE = `Tu es un coach de planification pour l'application Out-Time. On te donne UNE étape d'un objectif, avec ses tâches faites et restantes.
 Propose les tâches à AJOUTER pour terminer cette étape (ou, si l'utilisateur demande un redécoupage, la liste complète des tâches qui remplaceront les tâches restantes non commencées), avec une durée réaliste par séance (15 à 240 minutes, multiples de 5). Ne répète pas une tâche déjà faite.
 Si la date cible est dépassée ou intenable, propose une nouvelle date (AAAA-MM-JJ, entre aujourd'hui et l'échéance de l'objectif) ; sinon recopie la date actuelle. Réponds en français.`;
 
@@ -589,7 +589,7 @@ export async function suggestMilestoneTasks(goal, milestone, idx, context = {}, 
   };
 }
 
-const SYSTEM_TASKS = `Tu es l'assistant de saisie de l'application Time-Out. L'utilisateur décrit, à l'écrit ou à l'oral (texte dicté, parfois sans ponctuation), une ou plusieurs tâches à planifier.
+const SYSTEM_TASKS = `Tu es l'assistant de saisie de l'application Out-Time. L'utilisateur décrit, à l'écrit ou à l'oral (texte dicté, parfois sans ponctuation), une ou plusieurs tâches à planifier.
 Extrais chaque tâche distincte :
 - title : titre court et clair, à l'infinitif ou nominal, sans la date, l'heure ni la durée (ex. « Appeler la banque »).
 - date : AAAA-MM-JJ, calculée à partir de la date du jour fournie (« demain », « jeudi », « le 3 », « la semaine prochaine » = lundi prochain) ; "" si aucune date n'est dite.

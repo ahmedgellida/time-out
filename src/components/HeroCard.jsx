@@ -7,7 +7,7 @@ import sommetNuit from '../assets/illustrations/sommet-nuit.svg';
 // Paysages du designer (décision 2 : lac pour le temps libre, sommet pour les objectifs), jour et nuit.
 const SCENES = { lac: [lac, lacNuit], sommet: [sommet, sommetNuit] };
 
-// Carte d'en-tête des maquettes Time-out : fond violet, cercles concentriques, trois marches et un motif
+// Carte d'en-tête des maquettes Out-Time : fond violet, cercles concentriques, trois marches et un motif
 // (soleil, ampoule, drapeau, coche…). Couleurs de base de l'application (décision du 22/12/2026).
 
 /** Motifs dessinés dans le repère 346 × 170 des maquettes (centre vers x 297, y 61). */

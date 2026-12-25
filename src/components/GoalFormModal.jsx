@@ -413,7 +413,7 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
               <p className="mt-1.5 text-[11px] text-zinc-500">
                 À partir du titre, de la description et des dates, avec votre temps disponible.{' '}
                 {PROVIDERS[getAiProvider()].server
-                  ? 'Avec l’IA Time-Out incluse (quota mensuel de votre compte).'
+                  ? 'Avec l’IA Out-Time incluse (quota mensuel de votre compte).'
                   : 'Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.'}
               </p>
             )}

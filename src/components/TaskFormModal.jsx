@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ChevronRight, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { SeriesScope, SlotList, slotMinutes as slotMin } from './SlotList';
 import FreeTimes from './FreeTimes';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
-import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
+import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin, todayISO } from '../lib/dates';
 import { uid } from '../store/store';
 import { frequencyLabel, timeLabel } from '../lib/habits';
 import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
@@ -26,6 +26,10 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     }
   );
   const [error, setError] = useState('');
+  // Fiche principale (titre, date, durée, heure, objectif) ou « Plus d'options » (Liens, Planning, Notes).
+  const [view, setView] = useState('main');
+  const [tab, setTab] = useState('links');
+  const [timeOn, setTimeOn] = useState(Boolean(task?.startTime || defaults.startTime));
   // Autres créneaux : la même tâche est créée une fois par créneau (tâches distinctes, reliées par seriesId).
   const [extra, setExtra] = useState([]);
   const series = task?.seriesId ? state.tasks.filter((t) => t.seriesId === task.seriesId).sort((a, b) => `${a.date}${a.startTime || ''}`.localeCompare(`${b.date}${b.startTime || ''}`)) : [];
@@ -119,6 +123,222 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     onClose();
   };
 
+  const optionBits = [
+    form.milestoneId && 'étape',
+    form.anchor && 'à faire pendant',
+    form.status !== 'planned' && 'statut',
+    form.recurrence !== 'none' && 'répétition',
+    extra.length && `${extra.length + 1} créneaux`,
+    (form.location || '').trim() && 'lieu',
+    (form.notes || '').trim() && 'notes',
+    (form.sharedWith || []).length && 'partage',
+  ].filter(Boolean);
+  const optionsSummary = optionBits.length ? optionBits.join(', ') : 'Étape, répétition, lieu…';
+  const segCls = (on) => cx('min-h-[40px] flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition', on ? 'bg-white text-indigo-600 shadow-sm dark:bg-zinc-800 dark:text-indigo-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200');
+  const TABS = [['links', 'Liens'], ['planning', 'Planning'], ['notes', 'Notes']];
+
+  const deleteBtn = editing && (
+    <Button
+      variant="ghost"
+      className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+      onClick={() => {
+        if (all) {
+          const spentAll = series.reduce((s2, t) => s2 + (idx.actualByTask?.[t.id] || 0), 0);
+          if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${task.title} » ?${spentAll ? `\nLe temps déjà saisi (${fmtMinutes(spentAll)}) sera aussi supprimé.` : ''}`)) return;
+          series.forEach((t) => actions.deleteTask(t.id));
+          onClose();
+          return;
+        }
+        const spent = idx.actualByTask?.[task.id] || 0;
+        const others = series.length - 1;
+        const what = others > 0 ? `ce créneau de « ${task.title} »${task.date ? ` (${fmtDate(task.date)}${task.startTime ? ` à ${task.startTime}` : ''})` : ''}` : `la tâche « ${task.title} »`;
+        const keep = others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} de cette tâche ne change${others > 1 ? 'nt' : ''} pas.` : '';
+        if (!window.confirm(`Supprimer ${what} ?${spent ? `\nLe temps déjà saisi (${fmtMinutes(spent)}) sera aussi supprimé.` : ''}${keep}`)) return;
+        actions.deleteTask(task.id);
+        onClose();
+      }}
+    >
+      <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
+    </Button>
+  );
+
+  const anchorBox = (
+    <div>
+      <p className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">À faire pendant</p>
+      <div role="radiogroup" aria-label="À faire pendant" className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {anchorKinds.map((k) => (
+          <button
+            key={k || 'none'}
+            type="button"
+            role="radio"
+            aria-checked={form.anchor === k}
+            onClick={() => setForm((f) => ({ ...f, anchor: k }))}
+            className={cx('rounded-md px-2 py-2 text-xs font-medium transition sm:py-1.5', form.anchor === k ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700')}
+          >
+            {ANCHORS[k]}
+          </button>
+        ))}
+      </div>
+      {form.anchor === 'habit' && (
+        <select
+          aria-label="Événement"
+          className={cx(inputCls, 'mt-2')}
+          value={form.habitId || ''}
+          onChange={(e) => {
+            const h = habits.find((x) => x.id === e.target.value);
+            setForm((f) => ({ ...f, habitId: e.target.value, ...(h?.goalId && !f.goalId ? { goalId: h.goalId, milestoneId: null } : {}) }));
+          }}
+        >
+          <option value="">— Choisir un événement —</option>
+          {habits.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.title} — {[frequencyLabel(h), timeLabel(h)].filter(Boolean).join(', ')}
+            </option>
+          ))}
+        </select>
+      )}
+      {form.anchor === 'commitment' && (
+        <select aria-label="Activité obligatoire" className={cx(inputCls, 'mt-2')} value={form.commitmentId || ''} onChange={set('commitmentId')}>
+          <option value="">— Choisir une activité obligatoire —</option>
+          {commitments.map((c) => (
+            <option key={c.id} value={c.id}>{c.title} — {commitmentRangeLabel(c)}</option>
+          ))}
+        </select>
+      )}
+      {form.anchor === 'goal' && (
+        <p className="mt-2 text-xs text-zinc-500">
+          {goal && period
+            ? <>La date doit être dans la période de {period.label}{period.dateMin || period.dateMax ? <> : {period.dateMin ? `du ${fmtDate(period.dateMin)} ` : ''}{period.dateMax ? `au ${fmtDate(period.dateMax)}` : '(sans échéance)'}</> : ''}.</>
+            : "Choisissez l'objectif dans le champ « Objectif » ci-dessus (et éventuellement l'étape, dont l'échéance limite aussi la date)."}
+        </p>
+      )}
+      {form.anchor && form.anchor !== 'goal' && period && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          {win && <span className="text-zinc-500">Créneau le {fmtDate(form.date)} : <span className="font-medium tabular-nums text-zinc-700 dark:text-zinc-200">{windowLabel(win)}</span></span>}
+          {slot?.window && (form.date !== slot.date || form.startTime !== minToTime(slot.window.a)) && (
+            <Button size="sm" type="button" onClick={() => { putInSlot(); setTimeOn(true); }}>
+              Placer au début du créneau ({fmtDate(slot.date)}, {windowLabel(slot.window)})
+            </Button>
+          )}
+        </div>
+      )}
+      {form.anchor && (anchorMsg ? (
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">⚠ {anchorMsg}</p>
+      ) : period && (form.date || form.anchor === 'goal') ? (
+        <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">✓ La tâche est bien pendant {period.label}.</p>
+      ) : null)}
+      {overMsg && <p className="mt-1 text-xs text-red-600 dark:text-red-400">⚠ {overMsg}</p>}
+    </div>
+  );
+
+  const goalSelect = (
+    <Field label="Objectif">
+      <select className={inputCls} value={form.goalId || ''} onChange={(e) => setForm((f) => ({ ...f, goalId: e.target.value, milestoneId: null }))}>
+        <option value="">Aucun · Tâche libre</option>
+        {goals.map((g) => (
+          <option key={g.id} value={g.id}>{g.title}</option>
+        ))}
+      </select>
+    </Field>
+  );
+
+  if (view === 'options') {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Options de la tâche"
+        footer={
+          <Button variant="primary" type="button" className="flex-1 justify-center !py-2.5" onClick={() => setView('main')}>
+            ✓ Valider les options
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div role="tablist" aria-label="Options" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
+            {TABS.map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={segCls(tab === k)} onClick={() => setTab(k)}>{l}</button>
+            ))}
+          </div>
+          {tab === 'links' && (
+            <>
+              {goalSelect}
+              <Field label="Étape">
+                <select className={inputCls} value={form.milestoneId || ''} onChange={(e) => set('milestoneId')(e.target.value || null)} disabled={!form.goalId}>
+                  <option value="">{form.goalId ? "— Directement sur l'objectif —" : '— Choisir un objectif —'}</option>
+                  {milestones.map((m, i) => (
+                    <option key={m.id} value={m.id}>{i + 1}. {m.title}</option>
+                  ))}
+                </select>
+              </Field>
+              {anchorBox}
+              <Field label="Statut">
+                <select className={inputCls} value={form.status} onChange={set('status')}>
+                  {Object.entries(TASK_STATUS).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
+          {tab === 'planning' && (
+            <>
+              <Field label="Récurrence" hint={form.recurrence !== 'none' ? 'La prochaine occurrence est créée quand la tâche est terminée.' : undefined}>
+                <select
+                  className={inputCls}
+                  value={form.recurrence}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setForm((f) => ({ ...f, recurrence: v, until: v !== 'none' && !f.until && goal?.deadline ? goal.deadline : f.until }));
+                  }}
+                >
+                  {Object.entries(RECURRENCE).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </Field>
+              {form.recurrence !== 'none' && (
+                <Field
+                  label="Jusqu'au (facultatif)"
+                  hint={goal?.deadline ? (form.until === goal.deadline ? "Échéance de l'objectif." : `Échéance de l'objectif : ${fmtDate(goal.deadline)}.`) : 'Vide : sans fin.'}
+                >
+                  <input type="date" className={inputCls} value={form.until || ''} min={form.date || undefined} onChange={(e) => set('until')(e.target.value || null)} />
+                </Field>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Heure de début" hint={form.date ? undefined : 'Choisissez d’abord une date.'}>
+                  <input type="time" className={inputCls} disabled={!form.date} value={form.startTime || ''} min={tMin} max={tMax} onChange={(e) => { set('startTime')(e.target.value || null); setTimeOn(Boolean(e.target.value)); }} />
+                </Field>
+                <Field label="Heure de fin">
+                  <input type="time" aria-label="Heure de fin" className={inputCls} disabled={!form.startTime} value={endTime} min={tMin} max={tMax} onChange={(e) => setEnd(e.target.value)} />
+                </Field>
+              </div>
+              <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                <p className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">Plusieurs jours · autres dates</p>
+                <SlotList
+                  base={{ date: form.date, startTime: form.startTime, minutes: form.estimatedMinutes }}
+                  extra={extra}
+                  setExtra={setExtra}
+                  taken={series.filter((t) => t.startTime === form.startTime).map((t) => t.date)}
+                  editing={editing}
+                />
+              </div>
+            </>
+          )}
+          {tab === 'notes' && (
+            <>
+              <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} travelAuto={form.travelAuto} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} suggested={anchoredCommitment ? { label: `Lieux de « ${anchoredCommitment.title} » :`, places: commitmentPlaces(anchoredCommitment) } : null} />
+              <Field label="Notes">
+                <textarea rows={3} className={inputCls} value={form.notes} onChange={set('notes')} />
+              </Field>
+              <ShareWith kind="task" itemId={task?.id} value={form.sharedWith} onChange={(v) => setForm((f) => ({ ...f, sharedWith: v }))} sharedFrom={task?.sharedFrom} />
+            </>
+          )}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open
@@ -126,42 +346,19 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       title={editing ? 'Modifier la tâche' : 'Nouvelle tâche'}
       footer={
         <>
-          {editing && (
-            <Button
-              variant="ghost"
-              className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
-              onClick={() => {
-                if (all) {
-                  const spentAll = series.reduce((s2, t) => s2 + (idx.actualByTask?.[t.id] || 0), 0);
-                  if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${task.title} » ?${spentAll ? `\nLe temps déjà saisi (${fmtMinutes(spentAll)}) sera aussi supprimé.` : ''}`)) return;
-                  series.forEach((t) => actions.deleteTask(t.id));
-                  onClose();
-                  return;
-                }
-                const spent = idx.actualByTask?.[task.id] || 0;
-                const others = series.length - 1;
-                const what = others > 0 ? `ce créneau de « ${task.title} »${task.date ? ` (${fmtDate(task.date)}${task.startTime ? ` à ${task.startTime}` : ''})` : ''}` : `la tâche « ${task.title} »`;
-                const keep = others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} de cette tâche ne change${others > 1 ? 'nt' : ''} pas.` : '';
-                if (!window.confirm(`Supprimer ${what} ?${spent ? `\nLe temps déjà saisi (${fmtMinutes(spent)}) sera aussi supprimé.` : ''}${keep}`)) return;
-                actions.deleteTask(task.id);
-                onClose();
-              }}
-            >
-              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
-            </Button>
-          )}
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="task-form" className="max-sm:flex-1 max-sm:justify-center">
-            {editing ? (all ? `Enregistrer (${series.length} créneaux)` : 'Enregistrer') : extra.length ? `Ajouter (${extra.length + 1} créneaux)` : 'Ajouter la tâche'}
+          {deleteBtn}
+          <Button variant="primary" type="submit" form="task-form" className="flex-1 justify-center !py-2.5">
+            {!editing && <Plus className="h-4 w-4" />}
+            {editing ? (all ? `Enregistrer (${series.length} créneaux)` : 'Enregistrer') : extra.length ? `Créer la tâche (${extra.length + 1} créneaux)` : 'Créer la tâche'}
           </Button>
         </>
       }
     >
-      <form id="task-form" onSubmit={submit} className="space-y-4">
-        {!editing && <TaskAssist defaults={defaults} onFill={(patch) => setForm((f) => ({ ...f, ...patch }))} onAddedMany={onClose} />}
+      <form id="task-form" onSubmit={submit} className="space-y-4 [@media(max-height:650px)]:space-y-3">
         <Field label="Titre">
-          <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
+          <input autoFocus={!editing} className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Appeler la banque" />
         </Field>
+        {!editing && <TaskAssist defaults={defaults} onFill={(patch) => { setForm((f) => ({ ...f, ...patch })); if (patch.startTime) setTimeOn(true); }} onAddedMany={onClose} />}
         {series.length > 1 && (
           <SeriesScope
             index={series.findIndex((t) => t.id === task.id)}
@@ -172,96 +369,8 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             allText="Titre, objectif, étape, « à faire pendant », notes, et l’horaire ou la durée s’ils sont modifiés, s’appliquent à tous les créneaux ; chaque créneau garde sa date et son état. Supprimer efface toute la série."
           />
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Objectif (facultatif)">
-            <select
-              className={inputCls}
-              value={form.goalId || ''}
-              onChange={(e) => setForm((f) => ({ ...f, goalId: e.target.value, milestoneId: null }))}
-            >
-              <option value="">Aucun (tâche libre)</option>
-              {goals.map((g) => (
-                <option key={g.id} value={g.id}>{g.title}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Étape">
-            <select className={inputCls} value={form.milestoneId || ''} onChange={(e) => set('milestoneId')(e.target.value || null)} disabled={!form.goalId}>
-              <option value="">{form.goalId ? "— Directement sur l'objectif —" : '— Choisir un objectif —'}</option>
-              {milestones.map((m, i) => (
-                <option key={m.id} value={m.id}>{i + 1}. {m.title}</option>
-              ))}
-            </select>
-          </Field>
-          <div className="rounded-lg border border-zinc-200 p-3 sm:col-span-2 dark:border-zinc-800">
-            <p className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">À faire pendant (facultatif)</p>
-            <div role="radiogroup" aria-label="À faire pendant" className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-              {anchorKinds.map((k) => (
-                <button
-                  key={k || 'none'}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.anchor === k}
-                  onClick={() => setForm((f) => ({ ...f, anchor: k }))}
-                  className={cx('rounded-md px-2 py-2 text-xs font-medium transition sm:py-1.5', form.anchor === k ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700')}
-                >
-                  {ANCHORS[k]}
-                </button>
-              ))}
-            </div>
-            {form.anchor === 'habit' && (
-              <select
-                aria-label="Événement"
-                className={cx(inputCls, 'mt-2')}
-                value={form.habitId || ''}
-                onChange={(e) => {
-                  const h = habits.find((x) => x.id === e.target.value);
-                  setForm((f) => ({ ...f, habitId: e.target.value, ...(h?.goalId && !f.goalId ? { goalId: h.goalId, milestoneId: null } : {}) }));
-                }}
-              >
-                <option value="">— Choisir un événement —</option>
-                {habits.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.title} — {[frequencyLabel(h), timeLabel(h)].filter(Boolean).join(', ')}
-                  </option>
-                ))}
-              </select>
-            )}
-            {form.anchor === 'commitment' && (
-              <select aria-label="Activité obligatoire" className={cx(inputCls, 'mt-2')} value={form.commitmentId || ''} onChange={set('commitmentId')}>
-                <option value="">— Choisir une activité obligatoire —</option>
-                {commitments.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title} — {commitmentRangeLabel(c)}</option>
-                ))}
-              </select>
-            )}
-            {form.anchor === 'goal' && (
-              <p className="mt-2 text-xs text-zinc-500">
-                {goal && period
-                  ? <>La date doit être dans la période de {period.label}{period.dateMin || period.dateMax ? <> : {period.dateMin ? `du ${fmtDate(period.dateMin)} ` : ''}{period.dateMax ? `au ${fmtDate(period.dateMax)}` : '(sans échéance)'}</> : ''}.</>
-                  : "Choisissez l'objectif dans le champ « Objectif » ci-dessus (et éventuellement l'étape, dont l'échéance limite aussi la date)."}
-              </p>
-            )}
-            {form.anchor && form.anchor !== 'goal' && period && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                {win && <span className="text-zinc-500">Créneau le {fmtDate(form.date)} : <span className="font-medium tabular-nums text-zinc-700 dark:text-zinc-200">{windowLabel(win)}</span></span>}
-                {slot?.window && (form.date !== slot.date || form.startTime !== minToTime(slot.window.a)) && (
-                  <Button size="sm" type="button" onClick={putInSlot}>
-                    Placer au début du créneau ({fmtDate(slot.date)}, {windowLabel(slot.window)})
-                  </Button>
-                )}
-              </div>
-            )}
-            {form.anchor && (anchorMsg ? (
-              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">⚠ {anchorMsg}</p>
-            ) : period && (form.date || form.anchor === 'goal') ? (
-              <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">✓ La tâche est bien pendant {period.label}.</p>
-            ) : null)}
-            {overMsg && <p className="mt-1 text-xs text-red-600 dark:text-red-400">⚠ {overMsg}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-3 sm:col-span-2 dark:border-zinc-800">
-          <p className="col-span-2 -mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">{extra.length ? 'Créneau 1' : 'Quand'}</p>
-          <Field label="Date planifiée" hint="Laisser vide pour « à programmer »" className="col-span-2 sm:col-span-1">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Date" hint={form.date ? undefined : 'Vide : à programmer'}>
             <input
               type="date"
               className={inputCls}
@@ -271,70 +380,37 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               onChange={(e) => set('date')(e.target.value || null)}
             />
           </Field>
-          <Field label="Heure de début" hint={form.startTime ? `Créneau : ${slotLabel(form.startTime, form.estimatedMinutes)}` : undefined}>
-            <input
-              type="time"
-              className={inputCls}
-              disabled={!form.date}
-              value={form.startTime || ''}
-              min={tMin}
-              max={tMax}
-              onChange={(e) => set('startTime')(e.target.value || null)}
-            />
-          </Field>
-          <Field label="Heure de fin">
-            <input type="time" aria-label="Heure de fin" className={inputCls} disabled={!form.startTime} value={endTime} min={tMin} max={tMax} onChange={(e) => setEnd(e.target.value)} />
-          </Field>
-          <Field label="Durée estimée" className="col-span-2 sm:col-span-1">
+          <Field label="Durée">
             <DurationInput value={form.estimatedMinutes} onChange={set('estimatedMinutes')} />
           </Field>
-          {/* Tâche libre ou liée à un objectif : heures proposées hors activités obligatoires, et avertissement si le créneau est occupé. */}
-          {form.date && form.anchor !== 'commitment' && form.anchor !== 'habit' && (
-            <FreeTimes className="col-span-2" date={form.date} minutes={form.estimatedMinutes} value={form.startTime} excludeId={task?.id} onPick={set('startTime')} />
-          )}
-          <SlotList
-            base={{ date: form.date, startTime: form.startTime, minutes: form.estimatedMinutes }}
-            extra={extra}
-            setExtra={setExtra}
-            taken={series.filter((t) => t.startTime === form.startTime).map((t) => t.date)}
-            editing={editing}
-          />
+        </div>
+        <div>
+          <div role="radiogroup" aria-label="Horaire" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
+            <button type="button" role="radio" aria-checked={!timeOn} className={segCls(!timeOn)} onClick={() => { setTimeOn(false); setForm((f) => ({ ...f, startTime: null })); }}>Sans horaire</button>
+            <button type="button" role="radio" aria-checked={timeOn} className={segCls(timeOn)} onClick={() => { setTimeOn(true); if (!form.date) setForm((f) => ({ ...f, date: todayISO() })); }}>Choisir l’heure</button>
           </div>
-          <Field label="Statut">
-            <select className={inputCls} value={form.status} onChange={set('status')}>
-              {Object.entries(TASK_STATUS).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Récurrence" hint={form.recurrence !== 'none' ? 'La prochaine occurrence est créée quand la tâche est terminée.' : undefined}>
-            <select
-              className={inputCls}
-              value={form.recurrence}
-              onChange={(e) => {
-                const v = e.target.value;
-                setForm((f) => ({ ...f, recurrence: v, until: v !== 'none' && !f.until && goal?.deadline ? goal.deadline : f.until }));
-              }}
-            >
-              {Object.entries(RECURRENCE).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
-            </select>
-          </Field>
-          {form.recurrence !== 'none' && (
-            <Field
-              label="Jusqu'au (facultatif)"
-              hint={goal?.deadline ? (form.until === goal.deadline ? "Échéance de l'objectif." : `Échéance de l'objectif : ${fmtDate(goal.deadline)}.`) : 'Vide : sans fin.'}
-            >
-              <input type="date" className={inputCls} value={form.until || ''} min={form.date || undefined} onChange={(e) => set('until')(e.target.value || null)} />
-            </Field>
+          {timeOn && (
+            <div className="mt-3 space-y-2">
+              <Field label="Heure de début" hint={form.startTime ? `Créneau : ${slotLabel(form.startTime, form.estimatedMinutes)}` : undefined}>
+                <input type="time" className={inputCls} disabled={!form.date} value={form.startTime || ''} min={tMin} max={tMax} onChange={(e) => set('startTime')(e.target.value || null)} />
+              </Field>
+              {/* Heures libres hors activités obligatoires, et avertissement si le créneau est occupé. */}
+              {form.date && form.anchor !== 'commitment' && form.anchor !== 'habit' && (
+                <FreeTimes date={form.date} minutes={form.estimatedMinutes} value={form.startTime} excludeId={task?.id} onPick={set('startTime')} />
+              )}
+            </div>
           )}
         </div>
-        <LocationField value={form.location} url={form.locationUrl} travel={form.travelMinutes} travelAuto={form.travelAuto} start={form.date ? form.startTime : ''} onChange={(v) => setForm((f) => ({ ...f, ...v }))} suggested={anchoredCommitment ? { label: `Lieux de « ${anchoredCommitment.title} » :`, places: commitmentPlaces(anchoredCommitment) } : null} />
-        <Field label="Notes">
-          <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />
-        </Field>
-        <ShareWith kind="task" itemId={task?.id} value={form.sharedWith} onChange={(v) => setForm((f) => ({ ...f, sharedWith: v }))} sharedFrom={task?.sharedFrom} />
+        {goalSelect}
+        <button type="button" onClick={() => setView('options')} className="flex w-full items-center gap-3 rounded-xl py-1 text-left">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <SlidersHorizontal className="h-5 w-5" />
+          </span>
+          <span className="shrink-0 text-[15px] font-semibold">Plus d’options</span>
+          <span className="min-w-0 flex-1 text-right text-sm text-zinc-500 max-[380px]:text-transparent max-[380px]:text-[0px]">{optionsSummary}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+        </button>
+        {(anchorMsg || overMsg) && <p className="text-xs text-amber-700 dark:text-amber-400">⚠ {anchorMsg || overMsg} <button type="button" className="underline" onClick={() => { setTab('links'); setView('options'); }}>Voir</button></p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>

@@ -79,7 +79,7 @@ function QuickAddTask({ goalId, milestoneId }) {
 
 /** Frise des étapes (stepper horizontal). */
 /**
- * « Mon parcours » (charte Time-out) : étapes sur une ligne verticale. Terminées : rond mauve coché ;
+ * « Mon parcours » (charte Out-Time) : étapes sur une ligne verticale. Terminées : rond mauve coché ;
  * en cours : anneau, ligne surlignée et prochaine tâche ; à venir : numéro et date cible.
  */
 function Stepper({ milestones, stats, tasksByMilestone = {}, onSelect }) {

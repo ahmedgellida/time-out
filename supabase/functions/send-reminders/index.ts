@@ -1,4 +1,4 @@
-// Time-Out : fonction d'envoi des notifications push (Supabase Edge Function « send-reminders »).
+// Out-Time : fonction d'envoi des notifications push (Supabase Edge Function « send-reminders »).
 // Appelée chaque minute par public.push_dispatch() (pg_cron) avec les rappels arrivés à l'heure.
 // Ne lit ni n'écrit la base : elle reçoit les rappels et les transmet aux navigateurs abonnés.
 //

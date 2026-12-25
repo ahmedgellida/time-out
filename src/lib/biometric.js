@@ -1,6 +1,6 @@
 // Déverrouillage par empreinte, Face ID ou Touch ID (WebAuthn, authentificateur de l'appareil).
 //
-// À l'activation, l'appareil crée une clé d'accès « Time-Out » protégée par la biométrie (ou le
+// À l'activation, l'appareil crée une clé d'accès « Out-Time » protégée par la biométrie (ou le
 // code de l'appareil). Pour déverrouiller, on demande à l'appareil de l'utiliser avec
 // vérification de l'utilisateur : s'il répond, c'est que la personne s'est authentifiée.
 // Comme le code PIN, c'est un verrou d'usage local (aucune donnée n'est envoyée) ; le code PIN
@@ -52,8 +52,8 @@ export async function enableBio(userName = '') {
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { name: 'Time-Out' },
-        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: `time-out-${userName || 'espace'}`.slice(0, 60), displayName: `Time-Out · ${userName || 'mon espace'}`.slice(0, 60) },
+        rp: { name: 'Out-Time' },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: `time-out-${userName || 'espace'}`.slice(0, 60), displayName: `Out-Time · ${userName || 'mon espace'}`.slice(0, 60) },
         pubKeyCredParams: [
           { type: 'public-key', alg: -7 },
           { type: 'public-key', alg: -257 },

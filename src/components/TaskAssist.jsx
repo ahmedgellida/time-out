@@ -26,6 +26,7 @@ export default function TaskAssist({ onFill, onAddedMany, defaults = {} }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [many, setMany] = useState(null); // tâches proposées par l'IA (plusieurs)
+  const [open, setOpen] = useState(false); // carte repliée « Dicter la tâche » tant qu'on ne l'utilise pas
   const hasAi = Boolean(getAiKey());
 
   const fillLocal = (s) => {
@@ -65,6 +66,27 @@ export default function TaskAssist({ onFill, onAddedMany, defaults = {} }) {
     showToast(`${list.length} tâche${list.length > 1 ? 's' : ''} ajoutée${list.length > 1 ? 's' : ''}`);
     onAddedMany?.();
   };
+
+  if (!open && !many) {
+    return (
+      <div className="task-assist flex items-center gap-3 rounded-2xl bg-indigo-50 px-4 py-3 [@media(max-height:650px)]:py-2 dark:bg-indigo-500/15">
+        <Sparkles className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+        <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left">
+          <span className="block text-[15px] font-semibold text-indigo-600 dark:text-indigo-300">Dicter la tâche</span>
+          <span className="block text-sm text-zinc-700 dark:text-zinc-300 [@media(max-height:650px)]:hidden">Titre, date et durée à la voix.</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setOpen(true); if (voice.supported) voice.start(text); }}
+          aria-label="Dicter la tâche"
+          title="Dicter la tâche"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-700"
+        >
+          <Mic className="h-5 w-5" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="task-assist rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 dark:border-indigo-500/30 dark:bg-indigo-500/5">

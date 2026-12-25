@@ -87,9 +87,9 @@ export default function TopNav() {
   return (
     <header className="safe-top sticky top-0 z-30 hidden border-b border-zinc-200 bg-white/90 backdrop-blur lg:block dark:border-zinc-800 dark:bg-zinc-900/90">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-8">
-        <button type="button" onClick={() => navigate('today')} className="flex shrink-0 items-center gap-2.5" title="Time-out — Plan">
+        <button type="button" onClick={() => navigate('today')} className="flex shrink-0 items-center gap-2.5" title="Out-Time — Plan">
           <LogoMark size="h-8 w-8" glyph="h-[18px] w-[18px]" />
-          <span className="font-display text-[17px] font-bold tracking-tight text-indigo-600 dark:text-white">Time-out</span>
+          <span className="font-display text-[17px] font-bold tracking-tight text-indigo-600 dark:text-white">Out-Time</span>
         </button>
         <nav className="flex items-center gap-1" aria-label="Navigation principale">
           {NAV.map(({ view, label, icon: Icon, also }) => {

@@ -53,7 +53,7 @@ function TimeoutPanel() {
   if (!connected)
     return (
       <p className="rounded-md bg-amber-50 p-2.5 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-        Connectez-vous à votre compte Time-Out dans la section <strong>Mon compte</strong> de ces paramètres : l'IA incluse s'active alors sur cet appareil, sans clé.
+        Connectez-vous à votre compte Out-Time dans la section <strong>Mon compte</strong> de ces paramètres : l'IA incluse s'active alors sur cet appareil, sans clé.
       </p>
     );
   const pct = quota?.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : 0;
@@ -82,7 +82,7 @@ function TimeoutPanel() {
   );
 }
 
-/** Paramètres de l'assistant IA : IA incluse (compte Time-Out) ou clé API personnelle (sur cet appareil uniquement), modèle. */
+/** Paramètres de l'assistant IA : IA incluse (compte Out-Time) ou clé API personnelle (sur cet appareil uniquement), modèle. */
 export default function AiSection() {
   const [provider, setProvider] = useState(getAiProvider);
   const [key, setKey] = useState(() => getAiKey(provider));
@@ -151,9 +151,9 @@ export default function AiSection() {
       </h4>
       <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800">
         <p className="text-zinc-500">
-          Propose les étapes, les dates et la durée des tâches de vos objectifs, et saisit vos tâches à partir d'un texte ou de la voix. <strong>L'IA Time-Out</strong> est incluse avec
+          Propose les étapes, les dates et la durée des tâches de vos objectifs, et saisit vos tâches à partir d'un texte ou de la voix. <strong>L'IA Out-Time</strong> est incluse avec
           votre compte (quota mensuel, sans clé). Vous pouvez aussi utiliser <strong>votre propre clé API</strong> : gratuit chez Gemini, Groq ou OpenRouter (demandes limitées), payant
-          chez Anthropic ou DeepSeek, jamais facturé par Time-Out.
+          chez Anthropic ou DeepSeek, jamais facturé par Out-Time.
         </p>
         <Field label="Fournisseur">
           <div className="grid gap-1.5 sm:grid-cols-2">
@@ -238,7 +238,7 @@ export default function AiSection() {
         )}
         {P.server ? (
           <p className="text-zinc-400">
-            Le texte nécessaire à chaque proposition (objectif, étapes, tâches décrites) est transmis à Claude (Anthropic) par le serveur Time-Out, puis oublié : seul le nombre de
+            Le texte nécessaire à chaque proposition (objectif, étapes, tâches décrites) est transmis à Claude (Anthropic) par le serveur Out-Time, puis oublié : seul le nombre de
             demandes est conservé pour le quota.
           </p>
         ) : (

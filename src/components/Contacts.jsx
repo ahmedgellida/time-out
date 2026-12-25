@@ -117,7 +117,7 @@ export function ContactsForm() {
   if (!c.ready) return <p className="text-xs text-zinc-500">Connectez-vous à votre compte (ci-dessous) pour ajouter des contacts.</p>;
   return (
     <div className="contacts-form space-y-3">
-      <Field label="Ajouter un contact (adresse e-mail de son compte Time-Out)">
+      <Field label="Ajouter un contact (adresse e-mail de son compte Out-Time)">
         <div className="flex gap-2 max-sm:flex-col">
           <input type="email" autoComplete="off" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="prenom@exemple.com" />
           <Button size="sm" variant="primary" disabled={busy} onClick={send} className="shrink-0 max-sm:justify-center">

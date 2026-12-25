@@ -80,12 +80,12 @@ export function DeviceSection() {
       return;
     }
     if (typeof Notification === 'undefined') {
-      setMsg("Ce navigateur n'affiche pas de notifications. Sur iPhone : ouvrez Time-Out depuis son icône sur l'écran d'accueil.");
+      setMsg("Ce navigateur n'affiche pas de notifications. Sur iPhone : ouvrez Out-Time depuis son icône sur l'écran d'accueil.");
       return;
     }
     const perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     if (perm !== 'granted') {
-      setMsg('Notifications refusées : autorisez-les dans les réglages du téléphone (Notifications › Time-Out).');
+      setMsg('Notifications refusées : autorisez-les dans les réglages du téléphone (Notifications › Out-Time).');
       return;
     }
     localStorage.setItem(DAY_NOTICE_KEY, '1');

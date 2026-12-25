@@ -36,7 +36,7 @@ export default function PlannedShare({ busyMin = 0, habitMin = 0, taskMin = 0, t
   return (
     <Card className={cx('planned-share px-4 py-3', className)}>
       {aside ? (
-        // Côte à côte : temps planifié de la semaine | bloc complémentaire (compte à rebours Time-Out).
+        // Côte à côte : temps planifié de la semaine | bloc complémentaire (compte à rebours Out-Time).
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{title}</span>

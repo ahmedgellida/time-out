@@ -360,7 +360,7 @@ export default function Capacity() {
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   // Tâches prévues cette semaine hors activités et événements (déjà comptés dans leur temps) (#110).
   const weekTaskMin = plannedTaskMinutes(state.tasks, wk[0], wk[6]);
-  // Temps planifié d'aujourd'hui jusqu'au jour de la dernière tâche planifiée (même horizon que Time-Out) ;
+  // Temps planifié d'aujourd'hui jusqu'au jour de la dernière tâche planifiée (même horizon que Out-Time) ;
   // sans tâche à venir, la semaine en cours.
   const horizon = useMemo(() => {
     const T0 = todayISO();
@@ -390,7 +390,7 @@ export default function Capacity() {
       <DayBilan />
 
       <div className="mx-auto max-w-xl space-y-3">
-        <Fold id="bilan-countdown" title="Time-Out et temps planifié" hint="Compte à rebours jusqu’à la fin de la dernière tâche, part du temps planifié">
+        <Fold id="bilan-countdown" title="Out-Time et temps planifié" hint="Compte à rebours jusqu’à la fin de la dernière tâche, part du temps planifié">
       <PlannedShare
         title={horizon.title}
         total={horizon.total || 10080}

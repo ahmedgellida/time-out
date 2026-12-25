@@ -10,7 +10,7 @@ import { cx } from './ui';
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
 const VOICE_ERRORS = {
-  'not-allowed': 'Micro refusé : autorisez le micro pour Time-Out dans les réglages du téléphone ou du navigateur.',
+  'not-allowed': 'Micro refusé : autorisez le micro pour Out-Time dans les réglages du téléphone ou du navigateur.',
   'service-not-allowed': 'Dictée indisponible ici : utilisez le micro du clavier.',
   'audio-capture': 'Aucun micro trouvé sur cet appareil.',
   network: 'La dictée a besoin d’internet : réessayez une fois connecté, ou utilisez le micro du clavier.',

@@ -1,6 +1,6 @@
 // Rappels même application fermée : abonnement push de l'appareil et envoi du programme des rappels
 // à Supabase (tables push_devices / push_reminders, voir supabase/push.sql). Le serveur envoie
-// chaque rappel à son heure, que Time-Out soit ouvert ou non.
+// chaque rappel à son heure, que Out-Time soit ouvert ou non.
 //
 // Chaque appareil abonné enregistre ses réglages de rappel (avance, résumé du matin…). N'importe quel
 // appareil connecté recalcule ensuite le programme de TOUS les appareils du compte à chaque
@@ -231,7 +231,7 @@ export async function sendTestPush() {
     user_id: user.id,
     key: `test:${Date.now()}`,
     fire_at: fire,
-    title: 'Time-Out : rappel de test',
+    title: 'Out-Time : rappel de test',
     body: 'Les rappels application fermée fonctionnent sur cet appareil.',
     url: './#/today',
   });

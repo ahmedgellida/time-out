@@ -96,7 +96,7 @@ export default function MonthlyReport({ ym }) {
       {/* En-tête */}
       <div className="flex items-end justify-between border-b border-zinc-200 pb-3">
         <div>
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-indigo-600">Time-Out · Bilan mensuel</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-indigo-600">Out-Time · Bilan mensuel</div>
           <h1 className="mt-0.5 text-[22px] font-bold capitalize">{monthLabel(ym)}</h1>
         </div>
         <div className="text-right text-[10px] text-zinc-500">
@@ -414,7 +414,7 @@ export default function MonthlyReport({ ym }) {
         </div>
       )}
 
-      <div className="mt-6 border-t border-zinc-200 pt-1.5 text-center text-[8.5px] text-zinc-400">Time-Out · bilan généré automatiquement à partir de vos données</div>
+      <div className="mt-6 border-t border-zinc-200 pt-1.5 text-center text-[8.5px] text-zinc-400">Out-Time · bilan généré automatiquement à partir de vos données</div>
     </div>
   );
 }

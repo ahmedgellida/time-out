@@ -478,6 +478,6 @@ export function autoFillNotice(state, date, morningTime = '08:00') {
   return {
     time: minToTime(fire),
     title: `Remplissage du matin : ${n} session${n > 1 ? 's' : ''} prête${n > 1 ? 's' : ''}`,
-    body: `${list}${n > 3 ? ` · +${n - 3}` : ''}. Ouvrez Time-Out${until ? ` avant ${until}` : ''} pour les placer.`,
+    body: `${list}${n > 3 ? ` · +${n - 3}` : ''}. Ouvrez Out-Time${until ? ` avant ${until}` : ''} pour les placer.`,
   };
 }

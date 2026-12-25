@@ -71,7 +71,7 @@ export default function TimerWidget() {
 
   useEffect(() => {
     if (!t || !task) {
-      document.title = 'Time-Out — Objectifs & temps';
+      document.title = 'Out-Time — Objectifs & temps';
       return;
     }
     const label = isPomodoro ? (t.phase === 'focus' ? 'Focus' : 'Pause') : '⏱';
