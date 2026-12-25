@@ -60,7 +60,7 @@ function splitUrl(raw) {
   return { url: u.href, device: device || null, sig: sig || null };
 }
 
-// Style des alertes choisi dans Time-Out (Réglages → Rappels), copié par la page dans le cache :
+// Style des alertes choisi dans Out-Time (Réglages → Rappels), copié par la page dans le cache :
 // alarm = vibration longue et nouvelle alerte à chaque rappel ; keep = reste affichée jusqu'au toucher.
 async function notifPrefs() {
   try {
@@ -81,27 +81,27 @@ function notifStyle(key, p) {
   };
 }
 
-// Rappel envoyé par le serveur (application fermée). Si Time-Out est affiché à l'écran, le rappel
+// Rappel envoyé par le serveur (application fermée). Si Out-Time est affiché à l'écran, le rappel
 // apparaît déjà dans l'application : pas de notification en double (sauf rappel de test).
 self.addEventListener('push', (e) => {
   let d = {};
   try {
     d = e.data ? e.data.json() : {};
   } catch {
-    d = { title: 'Time-Out', body: e.data ? e.data.text() : '' };
+    d = { title: 'Out-Time', body: e.data ? e.data.text() : '' };
   }
   const rowKey = String(d.tag || '');
   const key = baseKey(rowKey);
   const { url, device, sig } = splitUrl(d.url);
   e.waitUntil(
     Promise.all([self.clients.matchAll({ type: 'window', includeUncontrolled: true }), notifPrefs()]).then(([list, prefs]) => {
-      // Rappels locaux actifs sur cet appareil + Time-Out à l'écran : l'application sonne déjà.
+      // Rappels locaux actifs sur cet appareil + Out-Time à l'écran : l'application sonne déjà.
       // iPhone : toujours afficher (#83). Safari peut croire l'application à l'écran alors qu'elle est suspendue,
       // et une notification push non affichée peut faire annuler l'abonnement par iOS.
       const ios = /iPhone|iPad|iPod/.test(self.navigator.userAgent) || (/Macintosh/.test(self.navigator.userAgent) && self.navigator.maxTouchPoints > 1);
       const onScreen = list.some((c) => c.visibilityState === 'visible' && c.focused);
       if (!ios && onScreen && prefs.local !== false && !key.startsWith('test:')) return undefined;
-      return self.registration.showNotification(d.title || 'Time-Out', {
+      return self.registration.showNotification(d.title || 'Out-Time', {
         body: d.body || '',
         tag: key || undefined,
         icon: './icon-192.png',
