@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GripVertical, Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { ChevronRight, GripVertical, Loader2, Plus, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { uid, useStore, useUI } from '../store/store';
 import { AiError, noKeyError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
 import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
@@ -178,6 +178,8 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
     }
   };
   const [error, setError] = useState('');
+  const [view, setView] = useState('main'); // 'main' | 'options'
+  const [tab, setTab] = useState('details');
   const [reason, setReason] = useState('');
   const dateChanged = editing && goal.deadline && form.deadline && form.deadline !== goal.deadline;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }));
@@ -244,6 +246,116 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
     if (!editing) navigate('goal', id);
   };
 
+  const segCls = (on) => cx('min-h-[40px] flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition', on ? 'bg-white text-indigo-600 shadow-sm dark:bg-zinc-800 dark:text-indigo-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200');
+  const nTasks = taskRows.filter((r) => r.title.trim()).length;
+  const customDates = form.startDate.slice(0, 4) !== String(form.year) || form.deadline !== `${form.year}-12-31` || (editing && form.startDate !== goal.startDate);
+  const optionBits = [
+    (form.description || '').trim() && 'description',
+    customDates && 'dates précises',
+    form.priority !== 'medium' && 'priorité',
+    nTasks && `${nTasks} tâche${nTasks > 1 ? 's' : ''}`,
+    form.estimateMode === 'manual' && 'temps défini',
+    (form.sharedWith || []).length && 'partage',
+  ].filter(Boolean);
+  const optionsSummary = optionBits.length ? optionBits.join(', ') : 'Description, dates, tâches…';
+  const TABS = [['details', 'Détails'], ['tasks', 'Tâches'], ['follow', 'Suivi']];
+
+  if (view === 'options') {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Options de l’objectif"
+        width="max-w-xl"
+        footer={
+          <Button variant="primary" type="button" className="flex-1 justify-center !py-2.5" onClick={() => setView('main')}>
+            ✓ Valider les options
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div role="tablist" aria-label="Options" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
+            {TABS.map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={segCls(tab === k)} onClick={() => setTab(k)}>{l}</button>
+            ))}
+          </div>
+          {tab === 'details' && (
+            <>
+              <Field label="Description">
+                <textarea rows={2} className={inputCls} value={form.description} onChange={set('description')} placeholder="Pourquoi cet objectif compte-t-il ?" />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Catégorie">
+                  <select className={inputCls} value={form.category} onChange={set('category')}>
+                    {Object.entries(CATEGORIES).map(([k, v]) => (
+                      <option key={k} value={k}>{v.label}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Priorité">
+                  <select className={inputCls} value={form.priority} onChange={set('priority')}>
+                    {Object.entries(PRIORITIES).map(([k, v]) => (
+                      <option key={k} value={k}>{v.label}</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              {/* Dates facultatives (sinon fin de l'année), utilisées par la planification automatique. */}
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Date de début">
+                  <input type="date" className={inputCls} value={form.startDate} onChange={set('startDate')} required />
+                </Field>
+                <Field label="Échéance cible">
+                  <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
+                </Field>
+              </div>
+              <p className="-mt-2 text-[11px] text-zinc-500">Par défaut : jusqu’au 31 décembre de l’année choisie.</p>
+            </>
+          )}
+          {tab === 'tasks' && (
+            <div>
+              <p className="mb-2 text-[11px] text-zinc-500">
+                Ponctuelles, ou récurrentes chaque jour / chaque semaine pendant la période de l'objectif (jusqu'à son échéance).
+              </p>
+              <GoalTasksEditor rows={taskRows} setRows={setTaskRows} startDate={form.startDate} deadline={form.deadline} />
+            </div>
+          )}
+          {tab === 'follow' && (
+            <>
+              <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Temps estimé total</div>
+                <div className="flex flex-col gap-1">
+                  {[
+                    ['auto', 'Calculé (somme des tâches)'],
+                    ['manual', 'Défini manuellement'],
+                  ].map(([v, l]) => (
+                    <label key={v} className="flex items-center gap-2 py-1.5 text-sm">
+                      <input type="radio" name="estimateMode" checked={form.estimateMode === v} onChange={() => set('estimateMode')(v)} className="accent-indigo-600" />
+                      {l}
+                    </label>
+                  ))}
+                </div>
+                {form.estimateMode === 'manual' && (
+                  <div className="mt-2">
+                    <DurationInput value={form.manualEstimateMinutes} onChange={set('manualEstimateMinutes')} />
+                  </div>
+                )}
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={form.autoValidate} onChange={set('autoValidate')} />
+                <span>
+                  Valider automatiquement une étape lorsque toutes ses tâches sont terminées
+                  <span className="block text-xs text-zinc-500">Sinon, les étapes se valident manuellement.</span>
+                </span>
+              </label>
+              <ShareWith kind="goal" itemId={goal?.id} value={form.sharedWith} onChange={(v) => setForm((f) => ({ ...f, sharedWith: v }))} sharedFrom={goal?.sharedFrom} />
+            </>
+          )}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open
@@ -251,44 +363,48 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
       title={editing ? "Modifier l'objectif" : 'Nouvel objectif'}
       width="max-w-xl"
       footer={
-        <>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="goal-form" className="max-sm:flex-1 max-sm:justify-center">
-            {editing ? 'Enregistrer' : "Créer l'objectif"}
-          </Button>
-        </>
+        <Button variant="primary" type="submit" form="goal-form" className="flex-1 justify-center !py-2.5">
+          {!editing && <Plus className="h-4 w-4" />}
+          {editing ? 'Enregistrer' : "Créer l'objectif"}
+        </Button>
       }
     >
-      <form id="goal-form" onSubmit={submit} className="space-y-4">
+      <form id="goal-form" onSubmit={submit} className="space-y-4 [@media(max-height:650px)]:space-y-3">
         <Field label="Titre">
-          <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Obtenir la certification AWS" />
+          <input autoFocus={!editing} className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Obtenir la certification AWS" />
         </Field>
-        <Field label="Année">
-          <select className={inputCls} value={form.year} onChange={(e) => setYear(Number(e.target.value))}>
-            {[...new Set([...Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 1 + i), Number(form.year)])]
-              .sort((a, b) => a - b)
-              .map((y) => (
-                <option key={y} value={y}>
-                  {y}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Année">
+            <select className={inputCls} value={form.year} onChange={(e) => setYear(Number(e.target.value))}>
+              {[...new Set([...Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 1 + i), Number(form.year)])]
+                .sort((a, b) => a - b)
+                .map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Palier lié">
+            <select className={inputCls} value={form.stageId || ''} onChange={set('stageId')}>
+              <option value="">Aucun</option>
+              {stageList.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.title}
+                  {st.passedAt ? ' (franchi)' : ''}
                 </option>
               ))}
-          </select>
-        </Field>
+            </select>
+          </Field>
+        </div>
+
         <div>
           <div className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">Mode de suivi</div>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-indigo-50/70 p-1 dark:bg-indigo-500/10" role="radiogroup" aria-label="Mode de suivi">
+          <div role="radiogroup" aria-label="Mode de suivi" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
             {[
-              ['quantity', 'Quantité'],
               ['steps', 'Étapes'],
+              ['quantity', 'Quantité'],
             ].map(([k, l]) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={form.track === k}
-                onClick={() => setForm((f) => ({ ...f, track: k }))}
-                className={cx('h-10 rounded-lg text-sm font-bold transition', form.track === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 dark:text-zinc-300')}
-              >
+              <button key={k} type="button" role="radio" aria-checked={form.track === k} onClick={() => setForm((f) => ({ ...f, track: k }))} className={segCls(form.track === k)}>
                 {l}
               </button>
             ))}
@@ -310,113 +426,48 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
             )}
           </div>
         )}
-        <Field label="Palier lié (facultatif)">
-          <select className={inputCls} value={form.stageId || ''} onChange={set('stageId')}>
-            <option value="">Aucun</option>
-            {stageList.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.title}
-                {st.passedAt ? ' (franchi)' : ''}
-              </option>
-            ))}
-          </select>
-        </Field>
 
-        {/* Décision 2 : dates facultatives (sinon fin de l'année), utilisées par la planification automatique. */}
-        <details className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" open={editing && goal.deadline !== `${goalYear(goal)}-12-31` ? true : undefined}>
-          <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            Dates précises (facultatif) : du {fmtDate(form.startDate)} au {fmtDate(form.deadline)}
-          </summary>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-          <Field label="Date de début" className="col-span-2 sm:col-span-1">
-            <input type="date" className={inputCls} value={form.startDate} onChange={set('startDate')} required />
-          </Field>
-          <Field label="Échéance cible" className="col-span-2 sm:col-span-1">
-            <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
-          </Field>
-          </div>
-        </details>
-        <details className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-          <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-400">Plus d’options : description, catégorie, priorité</summary>
-          <div className="mt-3 space-y-4">
-        <Field label="Description">
-          <textarea rows={2} className={inputCls} value={form.description} onChange={set('description')} placeholder="Pourquoi cet objectif compte-t-il ?" />
-        </Field>
-            <div className="grid grid-cols-2 gap-3">
-          <Field label="Catégorie">
-            <select className={inputCls} value={form.category} onChange={set('category')}>
-              {Object.entries(CATEGORIES).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
+        {!editing && !aiPlan && form.track === 'steps' && (
+          <div>
+            <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes</div>
+            <div className="space-y-2">
+              {steps.map((s, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <GripVertical className="hidden h-4 w-4 text-zinc-300 sm:block" />
+                  <span className="w-5 text-center text-xs font-semibold text-zinc-400">{i + 1}</span>
+                  <input
+                    className={cx(inputCls, 'flex-1')}
+                    value={s}
+                    placeholder={`Étape ${i + 1}`}
+                    onChange={(e) => setSteps((arr) => arr.map((x, j) => (j === i ? e.target.value : x)))}
+                  />
+                  <IconButton title="Retirer" onClick={() => setSteps((arr) => arr.filter((_, j) => j !== i))}>
+                    <X />
+                  </IconButton>
+                </div>
               ))}
-            </select>
-          </Field>
-          <Field label="Priorité">
-            <select className={inputCls} value={form.priority} onChange={set('priority')}>
-              {Object.entries(PRIORITIES).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
-            </select>
-          </Field>
             </div>
+            <Button size="sm" variant="ghost" className="mt-2" onClick={() => setSteps((a) => [...a, ''])}>
+              <Plus className="h-3.5 w-3.5" /> Ajouter une étape
+            </Button>
           </div>
-        </details>
-        {dateChanged && (
-          <Field label={form.deadline > goal.deadline ? 'Raison du report (facultatif)' : 'Raison du changement (facultatif)'} hint="Gardée dans l'historique des reports de l'objectif.">
-            <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : imprévu professionnel, estimation trop optimiste…" />
-          </Field>
         )}
 
-        <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-          <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Temps estimé total</div>
-          <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-            {[
-              ['auto', 'Calculé (somme des tâches)'],
-              ['manual', 'Défini manuellement'],
-            ].map(([v, l]) => (
-              <label key={v} className="flex items-center gap-2 py-1.5 text-sm sm:py-0">
-                <input type="radio" name="estimateMode" checked={form.estimateMode === v} onChange={() => set('estimateMode')(v)} className="accent-indigo-600" />
-                {l}
-              </label>
-            ))}
-          </div>
-          {form.estimateMode === 'manual' && (
-            <div className="mt-3">
-              <DurationInput value={form.manualEstimateMinutes} onChange={set('manualEstimateMinutes')} />
-            </div>
-          )}
-        </div>
-
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={form.autoValidate} onChange={set('autoValidate')} />
-          <span>
-            Valider automatiquement une étape lorsque toutes ses tâches sont terminées
-            <span className="block text-xs text-zinc-500">Sinon, les étapes se valident manuellement.</span>
-          </span>
-        </label>
-
         {!editing && (
-          <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              <span className="min-w-0 flex-1 text-sm font-medium">Étapes et durées proposées par l'IA</span>
+          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 dark:bg-zinc-900 dark:text-indigo-300">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{aiPlan ? 'Proposition de l’IA' : 'Étapes par l’IA'}</span>
+                {!aiPlan && <span className="block text-xs text-zinc-500 [@media(max-height:650px)]:hidden">Étapes datées et durées, selon votre temps libre.</span>}
+              </span>
               <Button size="sm" variant={aiPlan ? 'secondary' : 'primary'} onClick={askAi} disabled={aiState.busy}>
                 {aiState.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                {aiState.busy ? 'Réflexion…' : aiPlan ? 'Nouvelle proposition' : "Proposer avec l'IA"}
+                {aiState.busy ? 'Réflexion…' : aiPlan ? 'Relancer' : 'Proposer'}
               </Button>
-              {aiPlan && (
-                <Button size="sm" variant="ghost" onClick={() => setAiPlan(null)}>
-                  Abandonner
-                </Button>
-              )}
             </div>
-            {!aiPlan && !aiState.error && (
-              <p className="mt-1.5 text-[11px] text-zinc-500">
-                À partir du titre, de la description et des dates, avec votre temps disponible.{' '}
-                {PROVIDERS[getAiProvider()].server
-                  ? 'Avec l’IA Out-Time incluse (quota mensuel de votre compte).'
-                  : 'Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.'}
-              </p>
-            )}
             {aiState.error === 'nokey' && PROVIDERS[getAiProvider()].server ? (
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{noKeyError().message}</p>
             ) : aiState.error === 'nokey' ? (
@@ -450,44 +501,28 @@ export default function GoalFormModal({ goal, defaults = {}, onClose }) {
             {aiPlan && (
               <div className="mt-3">
                 <AiPlanEditor plan={aiPlan} setPlan={setAiPlan} startDate={form.startDate} deadline={form.deadline} />
+                <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAiPlan(null)}>
+                  Abandonner la proposition
+                </Button>
               </div>
             )}
           </div>
         )}
 
-        {!editing && !aiPlan && form.track === 'steps' && (
-          <div>
-            <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes</div>
-            <div className="space-y-2">
-              {steps.map((s, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <GripVertical className="hidden h-4 w-4 text-zinc-300 sm:block" />
-                  <span className="w-5 text-center text-xs font-semibold text-zinc-400">{i + 1}</span>
-                  <input
-                    className={cx(inputCls, 'flex-1')}
-                    value={s}
-                    placeholder={`Étape ${i + 1}`}
-                    onChange={(e) => setSteps((arr) => arr.map((x, j) => (j === i ? e.target.value : x)))}
-                  />
-                  <IconButton title="Retirer" onClick={() => setSteps((arr) => arr.filter((_, j) => j !== i))}>
-                    <X />
-                  </IconButton>
-                </div>
-              ))}
-            </div>
-            <Button size="sm" variant="ghost" className="mt-2" onClick={() => setSteps((a) => [...a, ''])}>
-              <Plus className="h-3.5 w-3.5" /> Ajouter une étape
-            </Button>
-          </div>
+        {dateChanged && (
+          <Field label={form.deadline > goal.deadline ? 'Raison du report (facultatif)' : 'Raison du changement (facultatif)'} hint="Gardée dans l'historique des reports de l'objectif.">
+            <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : imprévu professionnel, estimation trop optimiste…" />
+          </Field>
         )}
-        <div>
-          <div className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">{editing ? 'Ajouter des tâches' : 'Tâches (facultatif)'}</div>
-          <p className="mb-2 text-[11px] text-zinc-400">
-            Ponctuelles, ou récurrentes chaque jour / chaque semaine pendant la période de l'objectif (jusqu'à son échéance).
-          </p>
-          <GoalTasksEditor rows={taskRows} setRows={setTaskRows} startDate={form.startDate} deadline={form.deadline} />
-        </div>
-        <ShareWith kind="goal" itemId={goal?.id} value={form.sharedWith} onChange={(v) => setForm((f) => ({ ...f, sharedWith: v }))} sharedFrom={goal?.sharedFrom} />
+
+        <button type="button" onClick={() => setView('options')} className="flex w-full items-center gap-3 rounded-xl py-1 text-left">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <SlidersHorizontal className="h-5 w-5" />
+          </span>
+          <span className="shrink-0 text-[15px] font-semibold">Plus d’options</span>
+          <span className="min-w-0 flex-1 text-right text-sm text-zinc-500 max-[380px]:text-transparent max-[380px]:text-[0px]">{optionsSummary}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+        </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>
