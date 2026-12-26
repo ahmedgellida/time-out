@@ -9,6 +9,7 @@ import { StoreProvider } from './store/store.jsx';
 import './fonts';
 import './index.css';
 import './lib/install';
+import './lib/datetimeFields';
 
 // Mode hors connexion / installation : uniquement quand l'app est servie en HTTPS (ou localhost).
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
