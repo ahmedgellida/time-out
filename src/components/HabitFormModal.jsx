@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { uid, useStore } from '../store/store';
 import { SeriesScope, SlotList, slotMinutes } from './SlotList';
 import { WEEKDAYS } from '../lib/constants';
@@ -10,7 +10,7 @@ import { FEASTS } from '../lib/feasts';
 import ReligionPicker from './ReligionPicker';
 import { allHolidayPeriods, holidaysOf } from '../lib/holidays';
 import PauseEditor, { cleanPauses, pausesError } from './PauseEditor';
-import { Button, Field, Modal, cx, inputCls } from './ui';
+import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 import { ShareWith } from './Share';
 import { LocationField } from './Location';
 
@@ -42,6 +42,16 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     return { ...x, pauses: (x.pauses || []).map((p) => ({ ...p })) };
   });
   const [error, setError] = useState('');
+  const [view, setView] = useState('main'); // 'main' | 'options'
+  const catRow = useRef(null);
+  // Catégorie choisie toujours visible dans la rangée défilante.
+  useEffect(() => {
+    const row = catRow.current;
+    const el = row?.querySelector('[aria-checked="true"]');
+    if (row && el) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+  }, [f.category, view]);
+  const [tab, setTab] = useState('planning');
+  const [timeOn, setTimeOn] = useState(() => Boolean(habit?.time || defaults.time));
   // Même événement sur plusieurs dates / créneaux (événement « une seule fois ») : un événement par créneau,
   // reliés par seriesId ; modification et suppression de ce créneau ou de toute la série.
   const [extra, setExtra] = useState([]);
@@ -198,11 +208,159 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     onClose();
   };
 
-  const seg = (active) =>
-    cx(
-      'flex-1 rounded px-2 py-1.5 text-xs font-medium transition sm:text-sm',
-      active ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+  const segCls = (on) => cx('min-h-[40px] flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition', on ? 'bg-white text-indigo-600 shadow-sm dark:bg-zinc-800 dark:text-indigo-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200');
+  const showTime = timeOn || Boolean(f.time);
+  const remindLabel = REMIND_OPTIONS.find((o) => Number(o.value) === Number(f.remindDays))?.label;
+  const pauseCount = (f.pauses || []).length + (holOn ? 1 : 0) + (f.pauseLeaves ? 1 : 0);
+  const optionBits = [
+    remindLabel && Number(f.remindDays) >= 0 && `rappel ${remindLabel.toLowerCase()}`,
+    f.frequency === 'once' && extra.length && `${extra.length + 1} créneaux`,
+    f.fill && 'remplissage',
+    !isEvent && pauseCount && 'pauses',
+    (f.location || '').trim() && 'lieu',
+    (f.sharedWith || []).length && 'partage',
+  ].filter(Boolean);
+  const optionsSummary = optionBits.length ? optionBits.join(', ') : 'Rappel, lieu, partage…';
+  const TABS = [['planning', 'Planning'], !isEvent && ['pauses', 'Pauses'], ['notes', isEvent ? 'Lieu et partage' : 'Lieu']].filter(Boolean);
+  const curTab = TABS.some(([k]) => k === tab) ? tab : 'planning';
+
+  const deleteBtn = editing && (
+    <Button
+      variant="ghost"
+      className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+      onClick={() => {
+        if (all) {
+          const nt = state.tasks.filter((t) => series.some((h) => h.id === t.habitId)).length;
+          if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${habit.title} » ?${nt ? `\n${nt} tâche${nt > 1 ? 's' : ''} rattachée${nt > 1 ? 's' : ''} ser${nt > 1 ? 'ont' : 'a'} conservée${nt > 1 ? 's' : ''}.` : ''}`)) return;
+          series.forEach((h) => actions.deleteHabit(h.id));
+          onClose();
+          return;
+        }
+        const others = series.length - 1;
+        const tasks = state.tasks.filter((t) => t.habitId === habit.id).length;
+        const msg = `Supprimer ${others > 0 ? `ce créneau de « ${habit.title} » (${fmtDate(habit.startDate)}${habit.time ? ` à ${habit.time}` : ''})` : `l’événement « ${habit.title} »${isEventFrequency(habit.frequency) ? ' (toutes ses dates)' : ' et tout son historique'}`} ?${others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} ne change${others > 1 ? 'nt' : ''} pas.` : ''}${tasks ? `\n${tasks} tâche${tasks > 1 ? 's' : ''} rattachée${tasks > 1 ? 's' : ''} ser${tasks > 1 ? 'ont' : 'a'} conservée${tasks > 1 ? 's' : ''}.` : ''}`;
+        if (!window.confirm(msg)) return;
+        actions.deleteHabit(habit.id);
+        onClose();
+      }}
+    >
+      <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
+    </Button>
+  );
+
+  if (view === 'options') {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Options de l’événement"
+        footer={
+          <Button variant="primary" type="button" className="flex-1 justify-center !py-2.5" onClick={() => setView('main')}>
+            ✓ Valider les options
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div role="tablist" aria-label="Options" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
+            {TABS.map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={curTab === k} className={segCls(curTab === k)} onClick={() => setTab(k)}>{l}</button>
+            ))}
+          </div>
+          {curTab === 'planning' && (
+            <>
+              <Field label="Rappel" hint={isEvent ? 'Notification à l’heure du résumé du matin.' : 'Les routines ont déjà leur rappel à l’heure de début ; vous pouvez ajouter un rappel à l’avance.'}>
+                <select className={inputCls} value={f.remindDays} onChange={set('remindDays')}>
+                  {REMIND_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </Field>
+              {f.frequency === 'once' && (
+                <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                  <p className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    {extra.length ? `Créneau 1 : ${f.startDate ? fmtDate(f.startDate, { weekday: 'long', day: 'numeric', month: 'long' }) : 'date à choisir'}${f.time ? ` · ${slotLabel(f.time, auto ?? f.minutes)}` : ''}` : 'Plusieurs jours · autres dates'}
+                  </p>
+                  <SlotList
+                    base={{ date: f.startDate, startTime: f.time, minutes: auto ?? f.minutes }}
+                    extra={extra}
+                    setExtra={setExtra}
+                    taken={series.filter((h) => (h.time || '') === (f.time || '')).map((h) => h.startDate)}
+                    editing={editing}
+                    what="L’événement sera créé"
+                  />
+                </div>
+              )}
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(f.fill)} onChange={(e) => setF((x) => ({ ...x, fill: e.target.checked }))} />
+                <span>
+                  <span className="font-medium">Remplissage par des tâches élémentaires</span>
+                  <span className="block text-xs text-zinc-500">
+                    Pendant cet événement, « Remplir » (planning) peut placer des sessions courtes de vos tâches à programmer. Nécessite une heure de début et de fin.
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
+          {curTab === 'pauses' && (
+            <div>
+              <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cet événement (facultatif)</span>
+              <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'événement n'est ni proposé ni compté, et la série n'est pas cassée.</span>
+              <PauseEditor pauses={f.pauses} onChange={(pauses) => setF((x) => ({ ...x, pauses }))} />
+              {holidays.length + leaves.length > 0 && (
+                <select className={cx(inputCls, 'mt-2 text-sm')} value="" onChange={(e) => addFrom(e.target.value)} aria-label="Ajouter une période à partir d'un jour férié ou d'un congé">
+                  <option value="">+ Période à partir d’un jour férié ou d’un congé…</option>
+                  {holidays.length > 0 && (
+                    <optgroup label="Jours fériés">
+                      {holidays.map((p, i) => <option key={p.id} value={`h:${i}`}>{short(p)}</option>)}
+                    </optgroup>
+                  )}
+                  {leaves.length > 0 && (
+                    <optgroup label="Mes congés (Bilan)">
+                      {leaves.map((p, i) => <option key={i} value={`c:${i}`}>{short(p)}{p.yearly ? ' (chaque année)' : ''}</option>)}
+                    </optgroup>
+                  )}
+                </select>
+              )}
+              <span className="mb-1 mt-4 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Pas d’événement non plus pendant :</span>
+              <div className="space-y-2 rounded-md border border-zinc-200 p-2.5 dark:border-zinc-800">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={holOn} onChange={(e) => setF((x) => ({ ...x, pauseHolidays: e.target.checked }))} />
+                  <span className="min-w-0">
+                    Les jours fériés{cfg.bridges ? ' et les ponts' : ''}
+                    <span className="block text-xs text-zinc-500">{next(holidays)}</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={Boolean(f.pauseLeaves)} onChange={(e) => setF((x) => ({ ...x, pauseLeaves: e.target.checked }))} />
+                  <span className="min-w-0">
+                    Mes congés
+                    <span className="block text-xs text-zinc-500">
+                      {leaves.length ? next(leaves) : 'Aucun congé saisi : ajoutez-les dans « Bilan » → temps protégés (dates, journée entière).'}
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={useShared} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
+                  <span className="min-w-0">
+                    Les périodes communes à toutes les routines
+                    <span className="block text-xs text-zinc-500">
+                      {sharedCount ? `${sharedCount === 1 ? '1 période' : `${sharedCount} périodes`} (page Événements → « Périodes communes »).` : 'Aucune pour l’instant (page Événements → « Périodes communes »).'}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
+          {curTab === 'notes' && (
+            <>
+              <LocationField value={f.location} url={f.locationUrl} travel={f.travelMinutes} travelAuto={f.travelAuto} start={f.time || ''} onChange={(v) => setF((x) => ({ ...x, ...v }))} />
+              <ShareWith kind="event" itemId={habit?.id} value={f.sharedWith} onChange={(v) => setF((x) => ({ ...x, sharedWith: v }))} sharedFrom={habit?.sharedFrom} />
+            </>
+          )}
+        </div>
+      </Modal>
     );
+  }
 
   return (
     <Modal
@@ -211,43 +369,33 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       title={editing ? "Modifier l'événement" : 'Nouvel événement'}
       footer={
         <>
-          {editing && (
-            <Button
-              variant="ghost"
-              className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
-              onClick={() => {
-                if (all) {
-                  const nt = state.tasks.filter((t) => series.some((h) => h.id === t.habitId)).length;
-                  if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${habit.title} » ?${nt ? `\n${nt} tâche${nt > 1 ? 's' : ''} rattachée${nt > 1 ? 's' : ''} ser${nt > 1 ? 'ont' : 'a'} conservée${nt > 1 ? 's' : ''}.` : ''}`)) return;
-                  series.forEach((h) => actions.deleteHabit(h.id));
-                  onClose();
-                  return;
-                }
-                const others = series.length - 1;
-                const tasks = state.tasks.filter((t) => t.habitId === habit.id).length;
-                const msg = `Supprimer ${others > 0 ? `ce créneau de « ${habit.title} » (${fmtDate(habit.startDate)}${habit.time ? ` à ${habit.time}` : ''})` : `l’événement « ${habit.title} »${isEventFrequency(habit.frequency) ? ' (toutes ses dates)' : ' et tout son historique'}`} ?${others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} ne change${others > 1 ? 'nt' : ''} pas.` : ''}${tasks ? `\n${tasks} tâche${tasks > 1 ? 's' : ''} rattachée${tasks > 1 ? 's' : ''} ser${tasks > 1 ? 'ont' : 'a'} conservée${tasks > 1 ? 's' : ''}.` : ''}`;
-                if (!window.confirm(msg)) return;
-                actions.deleteHabit(habit.id);
-                onClose();
-              }}
-            >
-              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
-            </Button>
-          )}
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="habit-form" className="max-sm:flex-1 max-sm:justify-center">
+          {deleteBtn}
+          <Button variant="primary" type="submit" form="habit-form" className="flex-1 justify-center !py-2.5">
+            {!editing && <Plus className="h-4 w-4" />}
             {editing
               ? all
                 ? `Enregistrer (${series.length} créneaux)`
                 : 'Enregistrer'
               : f.frequency === 'once' && extra.length
-                ? `Ajouter (${extra.length + 1} créneaux)`
-                : 'Ajouter'}
+                ? `Créer l’événement (${extra.length + 1} créneaux)`
+                : 'Créer l’événement'}
           </Button>
         </>
       }
     >
-      <form id="habit-form" onSubmit={submit} className="space-y-4">
+      <form id="habit-form" onSubmit={submit} className="space-y-4 [@media(max-height:650px)]:space-y-3">
+        <Field label="Libellé">
+          <input
+            className={inputCls}
+            value={f.title}
+            onChange={set('title')}
+            placeholder={
+              { family: 'Ex. : Anniversaire de Sara, Mariage de Youssef…', health: 'Ex. : Rendez-vous cardiologue…', accounting: 'Ex. : Déclaration TVA de mars…', finance: 'Ex. : Publication des résultats…', taxes: 'Ex. : Taxe d’habitation de la maison…', car: 'Ex. : Visite technique de la Clio…', religious: 'Ex. : Aïd al-Fitr…', routine: 'Ex. : Lire 20 pages, Sport, Révision…' }[f.category] ||
+              'Ex. : Renouveler le passeport…'
+            }
+            autoFocus={!editing}
+          />
+        </Field>
         {series.length > 1 && (
           <SeriesScope
             index={series.findIndex((h) => h.id === habit.id)}
@@ -260,25 +408,25 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         )}
         <div>
           <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Catégorie</span>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <div role="radiogroup" ref={catRow} aria-label="Catégorie" className="relative -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
             {CATEGORY_ORDER.map((c) => (
               <button
                 key={c}
                 type="button"
+                role="radio"
+                aria-checked={f.category === c}
                 onClick={() => pickCategory(c)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-lg border px-2 py-2 text-left text-xs font-medium transition sm:py-1.5 sm:text-sm',
-                  f.category === c
-                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
-                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition',
+                  f.category === c ? 'bg-indigo-600 text-white shadow-sm' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
                 )}
               >
                 <span aria-hidden>{EVENT_CATEGORIES[c].emoji}</span>
-                <span className="truncate">{EVENT_CATEGORIES[c].label}</span>
+                {EVENT_CATEGORIES[c].label}
               </button>
             ))}
           </div>
-          <span className="mt-1 block text-[11px] text-zinc-400">{EVENT_CATEGORIES[f.category].hint}</span>
+          <span className="mt-0.5 block text-[11px] text-zinc-400">{EVENT_CATEGORIES[f.category].hint}</span>
         </div>
 
         {f.category === 'religious' && !religion && <ReligionPicker />}
@@ -295,20 +443,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           </Field>
         )}
 
-        <Field label="Libellé">
-          <input
-            className={inputCls}
-            value={f.title}
-            onChange={set('title')}
-            placeholder={
-              { family: 'Ex. : Anniversaire de Sara, Mariage de Youssef…', health: 'Ex. : Rendez-vous cardiologue…', accounting: 'Ex. : Déclaration TVA de mars…', finance: 'Ex. : Publication des résultats…', taxes: 'Ex. : Taxe d’habitation de la maison…', car: 'Ex. : Visite technique de la Clio…', religious: 'Ex. : Aïd al-Fitr…', routine: 'Ex. : Lire 20 pages, Sport, Révision…' }[f.category] ||
-              'Ex. : Renouveler le passeport…'
-            }
-            autoFocus={!editing}
-          />
-        </Field>
-
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Récurrence">
             <select className={inputCls} value={f.frequency} onChange={(e) => pickFrequency(e.target.value)}>
               {FREQUENCY_OPTIONS.filter((o) => o.value !== 'feast' || f.category === 'religious' || f.frequency === 'feast').map((o) => (
@@ -319,7 +454,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
             </select>
           </Field>
           {isEvent && f.frequency !== 'feast' && (
-            <Field label={f.frequency === 'once' ? 'Date' : f.frequency === 'yearly' ? 'Date (jour et mois repris chaque année)' : 'Première date'}>
+            <Field label={f.frequency === 'once' ? 'Date' : f.frequency === 'yearly' ? 'Date (chaque année)' : 'Première date'}>
               <input type="date" className={inputCls} value={f.startDate || ''} onChange={set('startDate')} />
             </Field>
           )}
@@ -335,6 +470,11 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
               </select>
             </Field>
           )}
+          {f.frequency === 'weekly' && (
+            <Field label="Fois par semaine">
+              <input type="number" min="1" max="7" className={inputCls} value={f.timesPerWeek} onChange={set('timesPerWeek')} />
+            </Field>
+          )}
         </div>
         {isEvent && (
           <p className="-mt-2 text-xs text-zinc-500">
@@ -344,7 +484,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           </p>
         )}
 
-        {perDay && (
+        {perDay ? (
           <div>
             <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Jours et horaires</span>
             <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
@@ -377,142 +517,53 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
                 );
               })}
             </div>
-            <p className="mt-1 text-xs text-zinc-500">Cochez les jours, puis indiquez les heures de chacun (facultatives). Chaque créneau est réservé dans le plan, avec un rappel.</p>
+            <p className="mt-1 text-xs text-zinc-500">Cochez les jours, puis indiquez les heures de chacun (facultatives).</p>
+            {!f.days?.some((d) => f.dayTimes[d]?.time) && (
+              <Field label="Durée" className="mt-3">
+                <DurationInput value={Number(f.minutes) || 0} onChange={(v) => setF((x) => ({ ...x, minutes: v }))} />
+              </Field>
+            )}
           </div>
-        )}
-        {f.frequency === 'weekly' && (
-          <Field label="Nombre de fois par semaine" hint="N'importe quels jours : la série compte les semaines où l'objectif est atteint.">
-            <input type="number" min="1" max="7" className={inputCls} value={f.timesPerWeek} onChange={set('timesPerWeek')} />
+        ) : f.frequency === 'weekly' ? (
+          <Field label="Durée" hint="Pas d’horaire fixe pour « X fois / semaine ».">
+            <DurationInput value={Number(f.minutes) || 0} onChange={(v) => setF((x) => ({ ...x, minutes: v }))} />
           </Field>
-        )}
-
-        {perDay ? (
-          !f.days?.some((d) => f.dayTimes[d]?.time) && (
-            <Field label="Durée (min)" hint="Sans horaire, indiquez seulement la durée.">
-              <input type="number" min="0" step="5" className={inputCls} value={f.minutes} onChange={set('minutes')} />
-            </Field>
-          )
         ) : (
-        <>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Field label="Début">
-            <input type="time" className={inputCls} value={f.time || ''} onChange={set('time')} disabled={f.frequency === 'weekly'} />
-          </Field>
-          <Field label="Fin">
-            <input type="time" className={inputCls} value={f.endTime || ''} onChange={set('endTime')} disabled={f.frequency === 'weekly'} />
-          </Field>
-          <Field label="Durée (min)" className="col-span-2 sm:col-span-1">
-            <input
-              type="number"
-              min="0"
-              step="5"
-              className={cx(inputCls, auto != null && 'bg-zinc-50 text-zinc-500 dark:bg-zinc-800/60')}
-              value={auto ?? f.minutes}
-              onChange={set('minutes')}
-              readOnly={auto != null}
-              title={auto != null ? 'Calculée à partir des heures de début et de fin' : undefined}
-            />
-          </Field>
-        </div>
-        <p className="-mt-2 text-xs text-zinc-500">
-          {f.frequency === 'weekly'
-            ? 'Pas d’horaire fixe pour « X fois / semaine » : indiquez seulement la durée.'
-            : auto != null
-              ? `Durée calculée automatiquement : ${fmtMinutes(auto)}. Ce créneau est réservé dans le plan, avec un rappel.`
-              : 'Horaires facultatifs : renseignez le début et la fin, la durée se calcule toute seule.'}
-        </p>
-        {f.frequency === 'once' && (
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-            <p className="col-span-full -mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-              {extra.length ? `Créneau 1 : ${f.startDate ? fmtDate(f.startDate, { weekday: 'long', day: 'numeric', month: 'long' }) : 'date à choisir'}${f.time ? ` · ${slotLabel(f.time, auto ?? f.minutes)}` : ''}` : 'Autres dates (facultatif)'}
-            </p>
-            <SlotList
-              base={{ date: f.startDate, startTime: f.time, minutes: auto ?? f.minutes }}
-              extra={extra}
-              setExtra={setExtra}
-              taken={series.filter((h) => (h.time || '') === (f.time || '')).map((h) => h.startDate)}
-              editing={editing}
-              what="L’événement sera créé"
-            />
+          <div>
+            <div role="radiogroup" aria-label="Horaire" className="flex gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-950">
+              <button type="button" role="radio" aria-checked={!showTime} className={segCls(!showTime)} onClick={() => { setTimeOn(false); setF((x) => ({ ...x, time: '', endTime: '' })); }}>Sans horaire</button>
+              <button type="button" role="radio" aria-checked={showTime} className={segCls(showTime)} onClick={() => setTimeOn(true)}>Choisir l’heure</button>
+            </div>
+            {showTime ? (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Field label="Début">
+                  <input type="time" className={inputCls} value={f.time || ''} onChange={set('time')} />
+                </Field>
+                <Field label="Fin">
+                  <input type="time" className={inputCls} value={f.endTime || ''} onChange={set('endTime')} />
+                </Field>
+                <p className="col-span-2 -mt-1 text-xs text-zinc-500">
+                  {auto != null ? `Durée : ${fmtMinutes(auto)} · créneau réservé dans le plan, avec un rappel.` : 'Indiquez le début et la fin : la durée se calcule toute seule.'}
+                </p>
+              </div>
+            ) : (
+              !isEvent && (
+                <Field label="Durée" className="mt-3">
+                  <DurationInput value={Number(f.minutes) || 0} onChange={(v) => setF((x) => ({ ...x, minutes: v }))} />
+                </Field>
+              )
+            )}
           </div>
         )}
-        </>
-        )}
 
-        <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
-          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(f.fill)} onChange={(e) => setF((x) => ({ ...x, fill: e.target.checked }))} />
-          <span>
-            <span className="font-medium">Remplissage par des tâches élémentaires</span>
-            <span className="block text-xs text-zinc-500">
-              Pendant cet événement, « Remplir » (planning) peut placer des sessions courtes de vos tâches à programmer. Nécessite une heure de début et de fin.
-            </span>
+        <button type="button" onClick={() => setView('options')} className="flex w-full items-center gap-3 rounded-xl py-1 text-left">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <SlidersHorizontal className="h-5 w-5" />
           </span>
-        </label>
-
-        <Field label="Rappel" hint={isEvent ? 'Notification à l’heure du résumé du matin.' : 'Les routines ont déjà leur rappel à l’heure de début ; vous pouvez ajouter un rappel à l’avance.'}>
-          <select className={inputCls} value={f.remindDays} onChange={set('remindDays')}>
-            {REMIND_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        {!isEvent && (
-        <div>
-          <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cet événement (facultatif)</span>
-          <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'événement n'est ni proposé ni compté, et la série n'est pas cassée.</span>
-          <PauseEditor pauses={f.pauses} onChange={(pauses) => setF((x) => ({ ...x, pauses }))} />
-          {holidays.length + leaves.length > 0 && (
-            <select className={cx(inputCls, 'mt-2 text-sm')} value="" onChange={(e) => addFrom(e.target.value)} aria-label="Ajouter une période à partir d'un jour férié ou d'un congé">
-              <option value="">+ Période à partir d’un jour férié ou d’un congé…</option>
-              {holidays.length > 0 && (
-                <optgroup label="Jours fériés">
-                  {holidays.map((p, i) => <option key={p.id} value={`h:${i}`}>{short(p)}</option>)}
-                </optgroup>
-              )}
-              {leaves.length > 0 && (
-                <optgroup label="Mes congés (Bilan)">
-                  {leaves.map((p, i) => <option key={i} value={`c:${i}`}>{short(p)}{p.yearly ? ' (chaque année)' : ''}</option>)}
-                </optgroup>
-              )}
-            </select>
-          )}
-
-          <span className="mb-1 mt-4 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Pas d’événement non plus pendant :</span>
-          <div className="space-y-2 rounded-md border border-zinc-200 p-2.5 dark:border-zinc-800">
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={holOn} onChange={(e) => setF((x) => ({ ...x, pauseHolidays: e.target.checked }))} />
-              <span className="min-w-0">
-                Les jours fériés{cfg.bridges ? ' et les ponts' : ''}
-                <span className="block truncate text-xs text-zinc-500">{next(holidays)}</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={Boolean(f.pauseLeaves)} onChange={(e) => setF((x) => ({ ...x, pauseLeaves: e.target.checked }))} />
-              <span className="min-w-0">
-                Mes congés
-                <span className="block truncate text-xs text-zinc-500">
-                  {leaves.length ? next(leaves) : 'Aucun congé saisi : ajoutez-les dans « Bilan » → temps protégés (dates, journée entière).'}
-                </span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={useShared} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
-              <span className="min-w-0">
-                Les périodes communes à toutes les routines
-                <span className="block text-xs text-zinc-500">
-                  {sharedCount ? `${sharedCount === 1 ? '1 période' : `${sharedCount} périodes`} (page Événements → « Périodes communes »).` : 'Aucune pour l’instant (page Événements → « Périodes communes »).'}
-                </span>
-              </span>
-            </label>
-          </div>
-        </div>
-        )}
-
-        <LocationField value={f.location} url={f.locationUrl} travel={f.travelMinutes} travelAuto={f.travelAuto} start={f.time || ''} onChange={(v) => setF((x) => ({ ...x, ...v }))} />
-        <ShareWith kind="event" itemId={habit?.id} value={f.sharedWith} onChange={(v) => setF((x) => ({ ...x, sharedWith: v }))} sharedFrom={habit?.sharedFrom} />
+          <span className="shrink-0 text-[15px] font-semibold">Plus d’options</span>
+          <span className="min-w-0 flex-1 text-right text-sm text-zinc-500 max-[380px]:text-transparent max-[380px]:text-[0px]">{optionsSummary}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+        </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>
