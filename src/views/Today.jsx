@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlarmClock, CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck, Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlarmClock, CalendarPlus, Check, Clock, LayoutDashboard, Moon, Pause, Play, Repeat, Sun, Sunrise, Target, Route, ClipboardCheck, Plus, Car } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { doneDates, habitsForDay } from '../lib/habits';
@@ -12,7 +12,21 @@ import { ContactRequestsBanner } from '../components/Contacts';
 import { IncomingSharesList } from '../components/Share';
 import Planner from './Planner';
 import { BackButton } from './Ideas';
-import { LiveTravelPrompt, TravelBadge } from '../components/Location';
+import { LiveTravelPrompt, TravelBadge, useLiveTravel } from '../components/Location';
+import { liveMinutes } from '../lib/travel';
+import { systemNotify } from '../lib/reminders';
+import { showToast } from '../components/Toast';
+
+// « Me rappeler au départ » : la tâche suivante quitte le haut de page et revient à l'heure de départ
+// (début − trajet actuel, recalculé avec la position). Mémorisé sur cet appareil.
+const DEPART_KEY = 'stepstime-focus-depart';
+const readDepart = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DEPART_KEY) || 'null');
+  } catch {
+    return null;
+  }
+};
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
 const nowMinutes = () => {
@@ -57,7 +71,31 @@ export default function Today({ calendar = false }) {
   const current = timed.find((t) => isOpen(t) && timeToMin(t.startTime) <= now && now < endOf(t));
   const next = timed.find((t) => isOpen(t) && timeToMin(t.startTime) > now);
   const late = timed.filter((t) => isOpen(t) && endOf(t) <= now);
-  const focus = running
+  const live = useLiveTravel();
+  const travelOf = (t) => (t?.location ? liveMinutes(t, live) ?? (Number(t.travelMinutes) || null) : null);
+  const [depart, setDepart] = useState(readDepart);
+  const saveDepart = (v) => {
+    if (v) localStorage.setItem(DEPART_KEY, JSON.stringify(v));
+    else localStorage.removeItem(DEPART_KEY);
+    setDepart(v);
+  };
+  const departTask = depart && depart.date === T ? idx.taskById[depart.taskId] : null;
+  const departTravel = departTask && departTask.startTime === depart.startTime && isOpen(departTask) ? travelOf(departTask) : null;
+  const departAt = departTravel != null ? timeToMin(departTask.startTime) - departTravel : null;
+  const departWaiting = departAt != null && now < departAt;
+  const departNow = departAt != null && now >= departAt && now < timeToMin(departTask.startTime);
+  // À l'heure du départ : notification « Partez maintenant » (une seule fois).
+  const notified = useRef(null);
+  useEffect(() => {
+    if (!departNow || notified.current === departTask.id) return;
+    notified.current = departTask.id;
+    systemNotify({
+      key: `t:${departTask.id}:${departTask.startTime}:depart`,
+      title: `🚗 Partez maintenant · ${departTask.title}`,
+      body: [`Pour arriver à ${departTask.startTime}`, `${fmtMinutes(departTravel)} de trajet`, departTask.location && `📍 ${departTask.location}`].filter(Boolean).join(' · '),
+    });
+  }, [departNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusRaw = running
     ? { task: running, label: 'En cours', tone: 'indigo' }
     : current
       ? { task: current, label: `Maintenant · jusqu'à ${minToTime(endOf(current))}`, tone: 'indigo' }
@@ -66,6 +104,24 @@ export default function Today({ calendar = false }) {
         : untimed.find(isOpen)
           ? { task: untimed.find(isOpen), label: "À faire aujourd'hui", tone: 'zinc' }
           : null;
+  const focus = focusRaw && departTask && focusRaw.task.id === departTask.id && !running
+    ? departWaiting
+      ? null
+      : departNow
+        ? { ...focusRaw, label: `🚗 Partez maintenant · arrivée à ${departTask.startTime} (${fmtMinutes(departTravel)} de trajet)`, tone: 'indigo' }
+        : focusRaw
+    : focusRaw;
+  // Bouton « Me rappeler au départ » : tâche du jour à horaire, avec lieu et trajet connu, départ encore à venir.
+  const focusTravel = focus && !running && focus.task.date === T && focus.task.startTime ? travelOf(focus.task) : null;
+  const canDepart = focusTravel != null && focusTravel > 2 && !departNow && timeToMin(focus.task.startTime) - focusTravel > now;
+  const remindDepart = () => {
+    const t = focus.task;
+    const m = liveMinutes(t, live);
+    // Trajet suivi automatiquement (sauf durée saisie à la main) : l'alerte du téléphone suit aussi la position.
+    if (m != null && (!Number(t.travelMinutes) || t.travelAuto)) actions.updateTask(t.id, { travelMinutes: m, travelAuto: true });
+    saveDepart({ taskId: t.id, date: T, startTime: t.startTime });
+    showToast(`Rappel au départ vers ${minToTime(timeToMin(t.startTime) - focusTravel)} : « ${t.title} » reviendra en haut de page.`, () => saveDepart(null), 7000);
+  };
 
   const g = greeting(now);
   const userName = displayName(state.settings);
@@ -124,6 +180,8 @@ export default function Today({ calendar = false }) {
           onDone={() => actions.setTaskStatus(focus.task.id, 'done')}
           onOpen={() => openModal('task', { task: focus.task })}
           onLater={() => openModal('later', { taskId: focus.task.id })}
+          onDepart={canDepart ? remindDepart : null}
+          departAt={canDepart ? minToTime(timeToMin(focus.task.startTime) - focusTravel) : null}
         />
         </div>
       ) : null}
@@ -171,7 +229,7 @@ export default function Today({ calendar = false }) {
 }
 
 /** Tâche en cours ou suivante (haut du calendrier), en version compacte : Démarrer, Reporter, Terminer. */
-function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen, onLater }) {
+function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen, onLater, onDepart, departAt }) {
   const t = focus.task;
   return (
     <Card className="focus-card overflow-hidden border-l-4 px-3.5 py-2.5" style={{ borderLeftColor: color }}>
@@ -207,6 +265,13 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
           <Check className="h-4 w-4" />
         </button>
       </div>
+      {onDepart && (
+        <button type="button" onClick={onDepart} className="depart-btn mt-2 flex w-full items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-left text-sm font-semibold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200 dark:hover:bg-sky-500/20">
+          <Car className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Me rappeler au départ</span>
+          <span className="shrink-0 text-xs font-medium tabular-nums opacity-80">vers {departAt}</span>
+        </button>
+      )}
     </Card>
   );
 }
