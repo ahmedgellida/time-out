@@ -66,3 +66,5 @@ html { -webkit-tap-highlight-color: transparent; }
 /* Textes complets : pas de « … », retour à la ligne automatique (sauf champs et .keep-line). */
 .truncate:not(input):not(select):not(.keep-line) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .line-clamp-2, .line-clamp-3, .line-clamp-4 { display: block; -webkit-line-clamp: unset; overflow: visible; }
+/* Sélecteur de jour posé sur un bouton rond (Bilan) : aucune décoration, il doit rester invisible et couvrir le bouton. */
+input[type="date"].day-picker { min-height: 0; padding: 0 !important; background: none !important; font-size: 16px; }

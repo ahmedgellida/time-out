@@ -50,13 +50,24 @@ export default function DayBilan() {
           <button
             type="button"
             onClick={openPicker}
+            tabIndex={-1}
+            aria-hidden="true"
             aria-label="Choisir un jour"
             title="Choisir un jour"
             className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
           >
             <CalendarDays className="h-6 w-6" />
           </button>
-          <input ref={picker} type="date" max={T} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} aria-hidden="true" />
+          {/* Champ de date posé sur le bouton (invisible) : sur iPhone, seul un vrai toucher du champ ouvre le calendrier. */}
+          <input
+            ref={picker}
+            type="date"
+            max={T}
+            value={date}
+            onChange={(e) => e.target.value && e.target.value <= T && setDate(e.target.value)}
+            aria-label="Choisir le jour du bilan"
+            className="day-picker absolute inset-0 z-10 h-full w-full cursor-pointer rounded-full opacity-0"
+          />
         </div>
       </div>
 
