@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronRight, Flag, Lock, Moon, Mountain, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flag, Lock, Moon, Mountain, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { goalYear, orderedStages, progressLabel, stageStatus } from '../lib/stages';
 import GoalBar from '../components/GoalBar';
+import { plannedTaskMinutes } from '../components/PlannedShare';
+import { dayLabel, dur } from '../lib/today';
 import { addDays, diffDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits } from '../lib/habits';
@@ -442,6 +444,41 @@ function DelayPill({ d }) {
   return <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold', TONE[d.tone])}>{d.text}</span>;
 }
 
+/** Chiffres du jour choisi : tâches prévues, part des heures planifiées (24 h), taux de réalisation. */
+function DayStats({ date }) {
+  const { state } = useStore();
+  const s = useMemo(() => {
+    const tasks = state.tasks.filter((t) => t.date === date && t.status !== 'postponed');
+    const done = tasks.filter((t) => t.status === 'done').length;
+    const cap = weeklyCapacity(state.commitments || [], state.settings, date, effectiveProtections(state), effectiveHabits(state));
+    const day = cap.days.find((d) => d.date === date) || { busyMin: 0, habitMin: 0 };
+    const planned = Math.min(1440, day.busyMin + day.habitMin + plannedTaskMinutes(state.tasks, date));
+    return { total: tasks.length, done, open: tasks.length - done, planned, taskMin: plannedTaskMinutes(state.tasks, date) };
+  }, [state, date]);
+  const plannedPct = Math.round((s.planned / 1440) * 100);
+  const rate = s.total ? Math.round((s.done / s.total) * 100) : 0;
+  const tile = 'rounded-[19px] border border-zinc-200 bg-white px-3 py-3 dark:border-transparent dark:bg-zinc-800/50';
+  return (
+    <div className="day-stats grid grid-cols-3 gap-2">
+      <div className={tile}>
+        <div className="text-xs font-medium text-zinc-500">Tâches</div>
+        <div className="mt-0.5 text-[26px] font-bold leading-tight tabular-nums">{s.total}</div>
+        <div className="text-[11px] leading-snug text-zinc-500">{s.total ? [s.open && `${s.open} en cours`, s.done && `${s.done} terminée${s.done > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'Aucune tâche'}</div>
+      </div>
+      <div className={tile}>
+        <div className="text-xs font-medium text-zinc-500">Planifié</div>
+        <div className="mt-0.5 text-[26px] font-bold leading-tight tabular-nums text-indigo-600 dark:text-indigo-400">{plannedPct} %</div>
+        <div className="text-[11px] leading-snug text-zinc-500">{dur(s.planned)} sur 24 h{s.taskMin ? ` · tâches ${dur(s.taskMin)}` : ''}</div>
+      </div>
+      <div className={tile}>
+        <div className="text-xs font-medium text-zinc-500">Réalisation</div>
+        <div className={cx('mt-0.5 text-[26px] font-bold leading-tight tabular-nums', s.total && rate === 100 ? 'text-emerald-600 dark:text-emerald-400' : '')}>{s.total ? `${rate} %` : '—'}</div>
+        <div className="text-[11px] leading-snug text-zinc-500">{s.total ? `${s.done} sur ${s.total} tâche${s.total > 1 ? 's' : ''}` : 'Rien à réaliser'}</div>
+      </div>
+    </div>
+  );
+}
+
 /** Bilan (refonte du 27/12/2026) : activités obligatoires, puis paliers de vie et objectifs avec leur avancement et le délai restant. */
 export default function Capacity() {
   const { state, actions, idx } = useStore();
@@ -451,6 +488,10 @@ export default function Capacity() {
   const wk = weekDays(T);
   const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   const hasSleep = commitments.some((c) => c.type === 'sleep');
+  const [date, setDate] = useState(T);
+  const picker = useRef(null);
+  const label = dayLabel(date);
+  const long = fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: date.slice(0, 4) !== T.slice(0, 4) ? 'numeric' : undefined });
 
   const isDone = (g) => g.status === 'done' || idx.goalStats[g.id]?.health === 'done';
   const goals = [...state.goals].sort(
@@ -475,8 +516,41 @@ export default function Capacity() {
   return (
     <div className="mx-auto max-w-2xl space-y-7">
       <div>
-        <h1 className="text-[32px] font-bold leading-tight">Bilan</h1>
-        <p className="text-base text-zinc-500">Tes activités obligatoires, tes paliers et tes objectifs.</p>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[32px] font-bold leading-tight">Bilan</h1>
+            <div className="flex items-center gap-1 text-base text-zinc-500">
+              <button type="button" onClick={() => setDate(addDays(date, -1))} aria-label="Jour précédent" className="shrink-0 rounded-full p-0.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="min-w-0 first-letter:uppercase">{['Aujourd’hui', 'Hier', 'Demain'].includes(label) ? `${label} · ${long}` : long}</span>
+              <button type="button" onClick={() => setDate(addDays(date, 1))} aria-label="Jour suivant" className="shrink-0 rounded-full p-0.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            {date !== T && (
+              <button type="button" onClick={() => setDate(T)} className="mt-0.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+                Revenir à aujourd’hui
+              </button>
+            )}
+          </div>
+          <div className="relative shrink-0">
+            <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <CalendarDays className="h-6 w-6" />
+            </span>
+            {/* Champ de date posé sur l'icône (invisible) : sur iPhone, seul un vrai toucher du champ ouvre le calendrier. */}
+            <input
+              ref={picker}
+              type="date"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              aria-label="Choisir le jour du bilan"
+              title="Choisir un jour"
+              className="day-picker absolute inset-0 z-10 h-full w-full cursor-pointer rounded-full opacity-0"
+            />
+          </div>
+        </div>
+        <DayStats date={date} />
       </div>
 
       {/* Activités obligatoires */}
