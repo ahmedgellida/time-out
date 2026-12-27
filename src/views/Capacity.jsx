@@ -1,20 +1,17 @@
-import { useMemo, useState } from 'react';
-import { CalendarRange, ChevronDown, Lock, Moon, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight, Flag, Lock, Moon, Mountain, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
+import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
 import { commitmentIntervals, commitmentRangeLabel, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
-import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
+import { goalYear, orderedStages, progressLabel, stageStatus } from '../lib/stages';
+import GoalBar from '../components/GoalBar';
+import { addDays, diffDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { holidaysOf } from '../lib/holidays';
 import { HolidaysEditor, SharedPeriodsSettings } from './Habits';
-import PlannedShare, { plannedTaskMinutes } from '../components/PlannedShare';
-import MonthKpis from '../components/MonthKpis';
-import DayBilan, { Fold } from '../components/DayBilan';
-import TimeOutCountdown, { lastPlannedTask } from '../components/TimeOutCountdown';
-import { weekShareDetails } from '../lib/shareDetails';
 import { Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 /** Jours en clair : « Tous les jours », « Lun–Ven », « Week-end », « Lun–Jeu », sinon « Ven, Dim ». */
@@ -27,7 +24,6 @@ function daysLabel(days = []) {
   return run ? `${WEEKDAYS[d[0]]}–${WEEKDAYS[d[d.length - 1]]}` : d.map((x) => WEEKDAYS[x]).join(', ');
 }
 
-const WEEK_OPEN = 'stepstime-week-open'; // « Semaine type » entière affichée (cet appareil)
 const PROT_OPEN = 'stepstime-protections-open'; // section « Jours et plages protégés » dépliée quand elle est vide (cet appareil)
 
 /** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
@@ -330,6 +326,7 @@ export function PlanningSettings() {
               />
             </Field>
           </div>
+      <ProtectionsSection />
       <div className="space-y-2">
         <h4 className="text-sm font-semibold">Vacances et voyages (périodes communes)</h4>
         <SharedPeriodsSettings />
@@ -344,251 +341,291 @@ export function PlanningSettings() {
   );
 }
 
-export default function Capacity() {
+/** Jours et plages protégés (déplacés du Bilan vers Réglages › Planification). */
+function ProtectionsSection() {
   const { state, actions } = useStore();
   const { openModal } = useUI();
-  const { commitments, settings } = state;
   const protections = state.protections || [];
   const [protOpen, setProtOpen] = useState(() => localStorage.getItem(PROT_OPEN) === '1');
   const toggleProt = () => setProtOpen((o) => (localStorage.setItem(PROT_OPEN, o ? '0' : '1'), !o));
   const showProt = protections.length > 0 || protOpen;
-
-  const [weekOpen, setWeekOpen] = useState(() => localStorage.getItem(WEEK_OPEN) === '1'); // #103
-  const toggleWeek = () => setWeekOpen((o) => (localStorage.setItem(WEEK_OPEN, o ? '0' : '1'), !o)); // téléphone : détail des chiffres sous le résumé (#94)
-  const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
-  const wk = weekDays(todayISO());
-  const taskLoad = commitmentLoad(state, wk[0], wk[6]);
-  // Tâches prévues cette semaine hors activités et événements (déjà comptés dans leur temps) (#110).
-  const weekTaskMin = plannedTaskMinutes(state.tasks, wk[0], wk[6]);
-  // Temps planifié d'aujourd'hui jusqu'au jour de la dernière tâche planifiée (même horizon que Out-Time) ;
-  // sans tâche à venir, la semaine en cours.
-  const horizon = useMemo(() => {
-    const T0 = todayISO();
-    const last = lastPlannedTask(state.tasks);
-    const to = last && last.task.date >= T0 ? last.task.date : null;
-    if (!to) return { from: wk[0], to: wk[6], cap, taskMin: weekTaskMin, title: 'Temps planifié cette semaine' };
-    const days = [];
-    for (let ref = T0; ref <= to; ref = addDays(ref, 7)) {
-      const c = weeklyCapacity(commitments, settings, ref, effectiveProtections(state), effectiveHabits(state));
-      for (const d of c.days) if (d.date >= T0 && d.date <= to && !days.some((x) => x.date === d.date)) days.push(d);
-    }
-    const lastWeek = weeklyCapacity(commitments, settings, to, effectiveProtections(state), effectiveHabits(state));
-    for (const d of lastWeek.days) if (d.date >= T0 && d.date <= to && !days.some((x) => x.date === d.date)) days.push(d);
-    days.sort((a, b) => a.date.localeCompare(b.date));
-    const sum = (k) => days.reduce((s, d) => s + d[k], 0);
-    const range = { days, busyMin: sum('busyMin'), habitMin: sum('habitMin') };
-    const label = to === T0 ? "aujourd'hui" : `jusqu'au ${fmtDate(to, { weekday: 'short', day: 'numeric', month: 'short' })}`;
-    return { from: T0, to, cap: range, taskMin: plannedTaskMinutes(state.tasks, T0, to), total: days.length * 1440, title: `Temps planifié ${label}` };
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const T = todayISO();
+  return (
+    <div>
+      <SectionTitle
+        icon={ShieldCheck}
+        action={
+          <Button size="sm" onClick={() => openModal('protection')}>
+            <Plus className="h-3.5 w-3.5" /> Protéger
+          </Button>
+        }
+      >
+        {protections.length ? (
+          `Jours et plages protégés (${protections.length})`
+        ) : (
+          // Section vide : repliée sur une ligne (#93), dépliable.
+          <button type="button" className="prot-toggle -my-1 flex items-center gap-1.5 py-1 text-left" aria-expanded={protOpen} onClick={toggleProt}>
+            Jours et plages protégés (0)
+            <ChevronDown className={cx('h-4 w-4 text-zinc-400 transition-transform', protOpen && 'rotate-180')} />
+          </button>
+        )}
+      </SectionTitle>
+      {!showProt && (
+        <button type="button" onClick={toggleProt} className="prot-summary -mt-1 block w-full text-left text-xs text-zinc-500">
+          Aucune plage protégée · <span className="font-medium text-indigo-600 dark:text-indigo-400">afficher</span>
+        </button>
+      )}
+      {showProt && (<>
+      <p className="-mt-1 mb-3 text-xs leading-relaxed text-zinc-500">
+        Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
+      </p>
+      {protections.length > 0 && (
+        <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {protections.map((p) => {
+            const past = p.kind === 'dates' && (p.to || p.from) < T;
+            return (
+              <div key={p.id} className={cx('protection-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4', past && 'opacity-50')}>
+                <span
+                  className="w-1 shrink-0 self-stretch rounded-full text-indigo-500"
+                  style={{ background: 'repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px)' }}
+                />
+                <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('protection', { protection: p })}>
+                  <div className="truncate text-sm font-medium">{p.title}</div>
+                  <div className="text-xs leading-snug text-zinc-500">
+                    {[
+                      p.allDay ? 'Journée entière' : `${p.start}–${p.end}${timeToMin(p.end) <= timeToMin(p.start) ? ' (+1 j)' : ''}`,
+                      p.kind === 'weekly' && daysLabel(p.days),
+                      p.kind === 'dates' && `${p.to && p.to !== p.from ? `du ${fmtDate(p.from, { day: 'numeric', month: 'short' })} au ${fmtDate(p.to, { day: 'numeric', month: 'short' })}` : `le ${fmtDate(p.from, { day: 'numeric', month: 'short' })}`}${past ? ' (passé)' : ''}`,
+                    ].filter(Boolean).join(' · ')}
+                  </div>
+                </button>
+                <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('protection', { protection: p })}>
+                  <Pencil />
+                </IconButton>
+                <IconButton
+                  title="Supprimer"
+                  className="-ml-1 shrink-0 hover:!text-red-600"
+                  onClick={() => window.confirm(`Supprimer « ${p.title} » ?`) && actions.deleteProtection(p.id)}
+                >
+                  <Trash2 />
+                </IconButton>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+      </>)}
+    </div>
+  );
+}
 
+/** Délai restant jusqu'à une échéance : « 12 j restants », « ≈ 4 mois restants », « En retard de 3 j ». */
+function delayLabel(deadline, today) {
+  if (!deadline) return { text: 'Sans échéance', tone: 'muted' };
+  const d = diffDays(today, deadline);
+  const date = fmtDate(deadline, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (d < 0) return { text: `En retard de ${-d} j`, date, tone: 'late' };
+  if (d === 0) return { text: "Échéance aujourd'hui", date, tone: 'soon' };
+  if (d <= 60) return { text: `${d} j restant${d > 1 ? 's' : ''}`, date, tone: d <= 7 ? 'soon' : 'ok' };
+  return { text: `≈ ${Math.round(d / 30.4)} mois restants`, date, tone: 'ok' };
+}
+
+const TONE = {
+  late: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  soon: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  ok: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+  done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  muted: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',
+};
+
+function DelayPill({ d }) {
+  return <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold', TONE[d.tone])}>{d.text}</span>;
+}
+
+/** Bilan (refonte du 27/12/2026) : activités obligatoires, puis paliers de vie et objectifs avec leur avancement et le délai restant. */
+export default function Capacity() {
+  const { state, actions, idx } = useStore();
+  const { openModal, navigate } = useUI();
+  const { commitments } = state;
+  const T = todayISO();
+  const wk = weekDays(T);
+  const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   const hasSleep = commitments.some((c) => c.type === 'sleep');
 
+  const isDone = (g) => g.status === 'done' || idx.goalStats[g.id]?.health === 'done';
+  const goals = [...state.goals].sort(
+    (a, b) => (isDone(a) ? 1 : 0) - (isDone(b) ? 1 : 0) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999'))
+  );
+  const activeCount = goals.filter((g) => !isDone(g)).length;
+  const so = orderedStages(state.stages || []);
+  const stageById = Object.fromEntries(so.all.map((s) => [s.id, s]));
+  const stageRows = so.all.map((s) => {
+    const linked = state.goals.filter((g) => g.stageId === s.id);
+    const open = linked.filter((g) => !isDone(g));
+    const progress = s.passedAt ? 100 : linked.length ? Math.round(linked.reduce((sum, g) => sum + Math.min(100, idx.goalStats[g.id]?.progress || 0), 0) / linked.length) : 0;
+    const deadline = open.map((g) => g.deadline).filter(Boolean).sort().pop();
+    const delay = s.passedAt
+      ? { text: `Franchi le ${fmtDate(s.passedAt, { day: 'numeric', month: 'short', year: 'numeric' })}`, tone: 'done' }
+      : linked.length && !open.length
+        ? { text: 'Objectifs atteints', tone: 'done' }
+        : delayLabel(deadline, T);
+    return { s, linked, open, progress, delay };
+  });
+
   return (
-    <div className="space-y-5 sm:space-y-8">
-      {/* Maquette 01 : bilan du jour en tête ; le reste dans des sections repliables (décision du 22/12/2026). */}
-      <DayBilan />
-
-      <div className="mx-auto max-w-xl space-y-3">
-        <Fold id="bilan-countdown" title="Out-Time et temps planifié" hint="Compte à rebours jusqu’à la fin de la dernière tâche, part du temps planifié">
-      <PlannedShare
-        title={horizon.title}
-        total={horizon.total || 10080}
-        busyMin={horizon.cap.busyMin}
-        habitMin={horizon.cap.habitMin}
-        taskMin={horizon.taskMin}
-        details={weekShareDetails(state, horizon.cap, horizon.from, horizon.to)}
-        aside={<TimeOutCountdown tasks={state.tasks} />}
-      />
-        </Fold>
-        <Fold id="bilan-month" title="Ce mois-ci" hint="Temps investi, tâches terminées, écart aux estimations, jours actifs">
-      <MonthKpis />
-        </Fold>
+    <div className="mx-auto max-w-2xl space-y-7">
+      <div>
+        <h1 className="text-[32px] font-bold leading-tight">Bilan</h1>
+        <p className="text-base text-zinc-500">Tes activités obligatoires, tes paliers et tes objectifs.</p>
       </div>
 
-      <div className="max-w-2xl pt-2">
-        <h2 className="text-lg font-bold">Mes activités et ma capacité</h2>
-        <p className="mt-1 text-sm text-zinc-500">
-          Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
-          à consacrer à vos grands objectifs.
-        </p>
-      </div>
-
-
-      {!hasSleep && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          Aucune activité « Sommeil » n'est déclarée : seul le réglage de la plage de planification limite les créneaux nocturnes.
-        </p>
-      )}
-
-      <div className="grid gap-5 sm:gap-6">
-        {/* Liste des activités */}
-        <section className="min-w-0">
-          <SectionTitle
-            icon={Lock}
-            action={
-              <Button size="sm" className="add-commitment" onClick={() => openModal('commitment')}>
-                <Plus className="h-3.5 w-3.5" /> Ajouter
-              </Button>
-            }
-          >
-            Activités obligatoires ({commitments.length})
-          </SectionTitle>
-          {commitments.length ? (
-            <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
-                <div key={c.id} className="commitment-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4">
-                  <span className={cx('w-1 shrink-0 self-stretch rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
-                  <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
-                    <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.title}</span>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">{fmtHours(wcap)}</span>
-                    </div>
-                    <div className="text-xs leading-snug text-zinc-500">
-                      {[COMMITMENT_TYPES[c.type]?.label, commitmentRangeLabel(c, '–'), daysLabel(c.days)].filter(Boolean).join(' · ')}
-                    </div>
-                    {used > 0 && (
-                      <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500" title="Tâches « à faire pendant » cette activité, semaine en cours">
-                        <ProgressBar className="max-w-[8rem] flex-1" value={Math.min(100, Math.round((used / wcap) * 100))} />
-                        <span className={cx('tabular-nums', used > wcap && 'font-medium text-red-600 dark:text-red-400')}>tâches {fmtMinutes(used)} / {fmtHours(wcap)}</span>
-                      </div>
-                    )}
-                  </button>
-                  <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('commitment', { commitment: c })}>
-                    <Pencil />
-                  </IconButton>
-                  <IconButton
-                    title="Supprimer"
-                    className="-ml-1 shrink-0 hover:!text-red-600"
-                    onClick={() => window.confirm(`Supprimer « ${c.title} » ?`) && actions.deleteCommitment(c.id)}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </div>
-              ); })}
-            </Card>
-          ) : (
-            <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
-          )}
-
-          {/* Jours et plages protégés */}
-          <div className="mt-6 sm:mt-8">
-            <SectionTitle
-              icon={ShieldCheck}
-              action={
-                <Button size="sm" onClick={() => openModal('protection')}>
-                  <Plus className="h-3.5 w-3.5" /> Protéger
-                </Button>
-              }
-            >
-              {protections.length ? (
-                `Jours et plages protégés (${protections.length})`
-              ) : (
-                // Section vide : repliée sur une ligne (#93), dépliable.
-                <button type="button" className="prot-toggle -my-1 flex items-center gap-1.5 py-1 text-left" aria-expanded={protOpen} onClick={toggleProt}>
-                  Jours et plages protégés (0)
-                  <ChevronDown className={cx('h-4 w-4 text-zinc-400 transition-transform', protOpen && 'rotate-180')} />
-                </button>
-              )}
-            </SectionTitle>
-            {!showProt && (
-              <button type="button" onClick={toggleProt} className="prot-summary -mt-1 block w-full text-left text-xs text-zinc-500">
-                Aucune plage protégée · <span className="font-medium text-indigo-600 dark:text-indigo-400">afficher</span>
-              </button>
-            )}
-            {showProt && (<>
-            <p className="-mt-1 mb-3 text-xs leading-relaxed text-zinc-500">
-              Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
-            </p>
-            {protections.length > 0 && (
-              <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                {protections.map((p) => {
-                  const past = p.kind === 'dates' && (p.to || p.from) < T;
-                  return (
-                    <div key={p.id} className={cx('protection-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4', past && 'opacity-50')}>
-                      <span
-                        className="w-1 shrink-0 self-stretch rounded-full text-indigo-500"
-                        style={{ background: 'repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px)' }}
-                      />
-                      <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('protection', { protection: p })}>
-                        <div className="truncate text-sm font-medium">{p.title}</div>
-                        <div className="text-xs leading-snug text-zinc-500">
-                          {[
-                            p.allDay ? 'Journée entière' : `${p.start}–${p.end}${timeToMin(p.end) <= timeToMin(p.start) ? ' (+1 j)' : ''}`,
-                            p.kind === 'weekly' && daysLabel(p.days),
-                            p.kind === 'dates' && `${p.to && p.to !== p.from ? `du ${fmtDate(p.from, { day: 'numeric', month: 'short' })} au ${fmtDate(p.to, { day: 'numeric', month: 'short' })}` : `le ${fmtDate(p.from, { day: 'numeric', month: 'short' })}`}${past ? ' (passé)' : ''}`,
-                          ].filter(Boolean).join(' · ')}
-                        </div>
-                      </button>
-                      <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('protection', { protection: p })}>
-                        <Pencil />
-                      </IconButton>
-                      <IconButton
-                        title="Supprimer"
-                        className="-ml-1 shrink-0 hover:!text-red-600"
-                        onClick={() => window.confirm(`Supprimer « ${p.title} » ?`) && actions.deleteProtection(p.id)}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    </div>
-                  );
-                })}
-              </Card>
-            )}
-            </>)}
-          </div>
-        </section>
-
-      </div>
-
-      {/* Semaine type */}
-      <section>
+      {/* Activités obligatoires */}
+      <section className="min-w-0">
         <SectionTitle
-          icon={CalendarRange}
+          icon={Lock}
           action={
-            <button type="button" onClick={toggleWeek} aria-expanded={weekOpen} className="week-toggle flex items-center gap-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-              {weekOpen ? 'Aujourd’hui seulement' : 'Voir toute la semaine'}
-              <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', weekOpen && 'rotate-180')} />
-            </button>
+            <Button size="sm" className="add-commitment" onClick={() => openModal('commitment')}>
+              <Plus className="h-3.5 w-3.5" /> Ajouter
+            </Button>
           }
         >
-          {weekOpen ? 'Semaine type' : `Aujourd’hui · ${WEEKDAYS_LONG[cap.days.find((d) => d.date === T)?.weekday ?? 0]}`}
+          Activités obligatoires ({commitments.length})
         </SectionTitle>
-        <Card className="p-4">
-          <div className="mb-2 ml-24 mr-20 hidden justify-between text-[10px] tabular-nums text-zinc-400 sm:flex">
-            {['00h', '03h', '06h', '09h', '12h', '15h', '18h', '21h', '24h'].map((h) => (
-              <span key={h}>{h}</span>
-            ))}
-          </div>
-          <div className="space-y-2">
-            {cap.days.filter((day) => weekOpen || day.date === T).map((day) => (
-              <div key={day.weekday} className="week-row flex items-center gap-3">
-                <span className="w-20 shrink-0 text-xs font-medium">{WEEKDAYS_LONG[day.weekday]}</span>
-                <div className="min-w-0 flex-1">
-                  <DayTimeline day={day} commitments={commitments} settings={settings} />
-                </div>
-                <span className="w-16 shrink-0 text-right text-xs tabular-nums">
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">{fmtHours(day.plannableMin)}</span>
-                </span>
+        {!hasSleep && (
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            Aucune activité « Sommeil » n'est déclarée : seul le réglage de la plage de planification limite les créneaux nocturnes.
+          </p>
+        )}
+        {commitments.length ? (
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
+              <div key={c.id} className="commitment-row flex items-center gap-2.5 py-2 pl-3 pr-1 sm:pl-4">
+                <span className={cx('w-1 shrink-0 self-stretch rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
+                <button type="button" className="min-w-0 flex-1 text-left" title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
+                  <div className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.title}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">{fmtHours(wcap)}</span>
+                  </div>
+                  <div className="text-xs leading-snug text-zinc-500">
+                    {[COMMITMENT_TYPES[c.type]?.label, commitmentRangeLabel(c, '–'), daysLabel(c.days)].filter(Boolean).join(' · ')}
+                  </div>
+                  {used > 0 && (
+                    <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500" title="Tâches « à faire pendant » cette activité, semaine en cours">
+                      <ProgressBar className="max-w-[8rem] flex-1" value={Math.min(100, Math.round((used / wcap) * 100))} />
+                      <span className={cx('tabular-nums', used > wcap && 'font-medium text-red-600 dark:text-red-400')}>tâches {fmtMinutes(used)} / {fmtHours(wcap)}</span>
+                    </div>
+                  )}
+                </button>
+                <IconButton title="Modifier" className="shrink-0" onClick={() => openModal('commitment', { commitment: c })}>
+                  <Pencil />
+                </IconButton>
+                <IconButton
+                  title="Supprimer"
+                  className="-ml-1 shrink-0 hover:!text-red-600"
+                  onClick={() => window.confirm(`Supprimer « ${c.title} » ?`) && actions.deleteCommitment(c.id)}
+                >
+                  <Trash2 />
+                </IconButton>
               </div>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-zinc-500">
-            {Object.entries(COMMITMENT_TYPES)
-              .filter(([k]) => cap.byType[k])
-              .map(([k, v]) => (
-                <span key={k} className="inline-flex items-center gap-1.5">
-                  <span className={cx('h-2.5 w-2.5 rounded-sm', v.bar)} /> {v.label} · {fmtHours(cap.byType[k])}
+            ); })}
+          </Card>
+        ) : (
+          <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
+        )}
+      </section>
+
+      {/* Paliers de vie */}
+      <section className="min-w-0">
+        <SectionTitle
+          icon={Mountain}
+          action={
+            <Button size="sm" onClick={() => openModal('stage')}>
+              <Plus className="h-3.5 w-3.5" /> Ajouter
+            </Button>
+          }
+        >
+          Paliers de vie ({so.all.length})
+        </SectionTitle>
+        {stageRows.length ? (
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {stageRows.map(({ s, linked, open, progress, delay }) => (
+              <button key={s.id} type="button" onClick={() => navigate('stage', s.id)} className="bilan-stage flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-zinc-50 sm:px-4 dark:hover:bg-zinc-800/40">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">{stageStatus(s, so)}</span>
+                      <span className="block text-[15px] font-bold leading-snug">{s.title}</span>
+                    </span>
+                    <DelayPill d={delay} />
+                  </span>
+                  <span className="mt-2 flex items-center gap-2">
+                    <ProgressBar className="flex-1" value={progress} />
+                    <span className="w-12 shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums">{progress} %</span>
+                  </span>
+                  <span className="mt-1 block text-xs text-zinc-500">
+                    {linked.length
+                      ? `${linked.length} objectif${linked.length > 1 ? 's' : ''} lié${linked.length > 1 ? 's' : ''}${open.length && open.length < linked.length ? ` · ${linked.length - open.length} atteint${linked.length - open.length > 1 ? 's' : ''}` : ''}${delay.date ? ` · échéance ${delay.date}` : ''}`
+                      : 'Aucun objectif lié'}
+                  </span>
                 </span>
-              ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm border border-emerald-400 bg-emerald-400/25" /> Libre exploitable
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-zinc-200 dark:bg-zinc-700" /> Hors plage de planification
-            </span>
-          </div>
-        </Card>
+                <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
+              </button>
+            ))}
+          </Card>
+        ) : (
+          <EmptyState icon={Mountain} title="Aucun palier de vie" text="Un palier regroupe les objectifs d'une étape de ta vie." />
+        )}
+      </section>
+
+      {/* Objectifs */}
+      <section className="min-w-0">
+        <SectionTitle
+          icon={Flag}
+          action={
+            <Button size="sm" onClick={() => openModal('goal')}>
+              <Plus className="h-3.5 w-3.5" /> Ajouter
+            </Button>
+          }
+        >
+          Objectifs ({activeCount} en cours)
+        </SectionTitle>
+        {goals.length ? (
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {goals.map((g) => {
+              const st = idx.goalStats[g.id];
+              const done = isDone(g);
+              const d = done ? { text: 'Atteint', tone: 'done' } : delayLabel(g.deadline, T);
+              const stage = g.stageId ? stageById[g.stageId] : null;
+              return (
+                <button key={g.id} type="button" onClick={() => navigate('goal', g.id)} className={cx('bilan-goal flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-zinc-50 sm:px-4 dark:hover:bg-zinc-800/40', done && 'opacity-60')}>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start gap-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                          Objectif {goalYear(g)}{stage ? ` · ${stage.title}` : ''}
+                        </span>
+                        <span className="block text-[15px] font-bold leading-snug">{g.title}</span>
+                      </span>
+                      <DelayPill d={d} />
+                    </span>
+                    <span className="mt-2 flex items-center gap-2">
+                      <GoalBar goal={g} stats={st} className="flex-1" />
+                      <span className="w-12 shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums">{Math.min(100, st?.progress || 0)} %</span>
+                    </span>
+                    <span className="mt-1 block text-xs text-zinc-500">
+                      {progressLabel(g, st)}
+                      {!done && d.date ? ` · échéance ${d.date}` : ''}
+                      {!done && st && st.expected > st.progress + 15 ? ` · attendu ${st.expected} %` : ''}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
+                </button>
+              );
+            })}
+          </Card>
+        ) : (
+          <EmptyState icon={Flag} title="Aucun objectif" text="Crée un objectif pour suivre son avancement ici." />
+        )}
       </section>
     </div>
   );
