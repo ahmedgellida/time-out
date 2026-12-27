@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Mic, Square, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { Button, Field, Modal, inputCls } from './ui';
+import { Button, Field, Modal, cx, inputCls } from './ui';
+import { useDictation } from './QuickAdd';
 import { addDays, todayISO } from '../lib/dates';
 import { showToast } from './Toast';
 
@@ -15,6 +16,27 @@ const REMIND = [
   { v: 'date', label: 'Choisir une date…' },
 ];
 
+/** Micro dans l'angle d'un champ : touche pour dicter, touche encore pour arrêter. */
+function MicButton({ voice, value, label, className }) {
+  if (!voice.supported) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => (voice.listening ? voice.stop() : voice.start(value))}
+      aria-label={voice.listening ? 'Arrêter la dictée' : label}
+      aria-pressed={voice.listening}
+      title={voice.listening ? 'Arrêter la dictée' : label}
+      className={cx(
+        'absolute flex h-9 w-9 items-center justify-center rounded-full transition',
+        voice.listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300',
+        className
+      )}
+    >
+      {voice.listening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-[18px] w-[18px]" />}
+    </button>
+  );
+}
+
 const Optional = () => <span className="float-right font-normal text-zinc-400">Facultatif</span>;
 
 /** Nouvelle idée / modifier une idée : titre, premières notes, rappel et objectif facultatifs. */
@@ -27,6 +49,8 @@ export default function IdeaFormModal({ idea, defaults = {}, onClose }) {
   const [goalId, setGoalId] = useState(idea?.goalId || defaults.goalId || '');
   const [remind, setRemind] = useState(idea?.remindOn ? 'date' : '');
   const [remindOn, setRemindOn] = useState(idea?.remindOn || addDays(todayISO(), 7));
+  const titleVoice = useDictation((t) => setTitle(t.slice(0, 160)));
+  const noteVoice = useDictation(setFirstNote);
   const goals = state.goals.filter((g) => idx.goalStats[g.id]?.health !== 'done' || g.id === goalId);
 
   const dateOf = () => (remind === '' ? null : remind === 'date' ? remindOn || null : addDays(todayISO(), Number(remind)));
@@ -73,11 +97,30 @@ export default function IdeaFormModal({ idea, defaults = {}, onClose }) {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Mon idée">
-          <input className={inputCls} value={title} maxLength={160} autoFocus={!editing} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. : des séances de 10 minutes" />
+          <div className="relative">
+            <input
+              className={cx(inputCls, titleVoice.supported && '!pr-12')}
+              value={title}
+              maxLength={160}
+              autoFocus={!editing}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={titleVoice.listening ? 'Parle, j’écris…' : 'Ex. : des séances de 10 minutes'}
+            />
+            <MicButton voice={titleVoice} value={title} label="Dicter l’idée" className="right-1.5 top-1/2 -translate-y-1/2" />
+          </div>
         </Field>
         {!editing && (
           <Field label={<>Premières notes <Optional /></>}>
-            <textarea rows={4} className={inputCls} value={firstNote} onChange={(e) => setFirstNote(e.target.value)} placeholder="Ce qui te vient maintenant : pour qui, pourquoi, comment…" />
+            <div className="relative">
+              <textarea
+                rows={4}
+                className={cx(inputCls, noteVoice.supported && '!pr-12')}
+                value={firstNote}
+                onChange={(e) => setFirstNote(e.target.value)}
+                placeholder={noteVoice.listening ? 'Parle, j’écris…' : 'Ce qui te vient maintenant : pour qui, pourquoi, comment…'}
+              />
+              <MicButton voice={noteVoice} value={firstNote} label="Dicter les notes" className="bottom-3 right-4" />
+            </div>
           </Field>
         )}
         <div className="space-y-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
